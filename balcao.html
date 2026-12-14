@@ -35,6 +35,7 @@ body{padding-bottom:88px!important}
 .scan-video video{width:100%;height:100%;object-fit:cover}
 .scan-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid var(--acc);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.38)}
 .scan-manual{display:flex;gap:8px;margin-top:10px}
+.hidden{display:none!important}
 </style>
 </head>
 <body style="padding-bottom:30px">
@@ -43,13 +44,13 @@ body{padding-bottom:88px!important}
 <section id="telaLogin" class="login">
   <h1>🔒 Balcão</h1>
   <p class="mut">Acesso restrito à equipe.</p>
-  <form id="formLogin">
+  <form id="formLogin" onsubmit="return false">
     <label>E-mail</label>
     <input id="email" type="email" autocomplete="username" required>
     <label>Senha</label>
     <input id="senha" type="password" autocomplete="current-password" required>
     <div id="loginErro" class="msg-err hidden"></div>
-    <button class="btn pri block" style="margin-top:14px">Entrar</button>
+    <button id="btnEntrar" type="submit" class="btn pri block" style="margin-top:14px">Entrar</button>
   </form>
 </section>
 
@@ -65,6 +66,7 @@ body{padding-bottom:88px!important}
   <nav class="bnav">
     <button class="bn-item on" data-tab="pedidos" data-title="Pedidos"><span class="ic">📋</span><span>Pedidos</span><span id="badgeNovos" class="badge hidden">0</span></button>
     <button class="bn-item" data-tab="pdv" data-title="Venda balcão"><span class="ic">🧾</span><span>Balcão</span></button>
+    <button class="bn-item" data-tab="caixa" data-title="Caixa do dia"><span class="ic">💰</span><span>Caixa</span><span id="badgeCaixa" class="badge hidden" style="background:var(--ok)">●</span></button>
     <button class="bn-item" data-tab="produtos" data-title="Produtos e estoque"><span class="ic">📦</span><span>Produtos</span></button>
     <button class="bn-item" data-tab="relatorios" data-title="Relatórios"><span class="ic">📊</span><span>Relatórios</span></button>
     <button class="bn-item hidden" id="tabEquipe" data-tab="equipe" data-title="Equipe"><span class="ic">👥</span><span>Equipe</span></button>
@@ -101,6 +103,10 @@ body{padding-bottom:88px!important}
 
     <!-- ================= VENDA BALCÃO (PDV) ================= -->
     <div id="aba-pdv" class="hidden">
+      <div id="avisoCaixaFechado" class="alerta hidden" style="margin-bottom:10px">
+        <b>⚠️ Caixa fechado!</b> Abra o caixa na aba <b>💰 Caixa</b> antes de registrar vendas no balcão.
+        <div style="margin-top:8px"><button type="button" class="btn sm pri" id="irAbrirCaixa">Abrir caixa agora</button></div>
+      </div>
       <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pdvBusca" type="search" placeholder="🔎 Buscar produto para vender..."><button class="btn pri" id="pdvScan" style="flex:0 0 auto">📷 Ler</button></div>
       <div id="pdvLista"></div>
       <div class="ped" style="border-left-color:var(--ok);margin-top:14px">
@@ -118,6 +124,62 @@ body{padding-bottom:88px!important}
         </div>
         <button class="btn ok block" id="pdvFinalizar" style="margin-top:12px">Registrar venda</button>
       </div>
+    </div>
+
+    <!-- ================= CAIXA DO DIA ================= -->
+    <div id="aba-caixa" class="hidden">
+      <div id="cxCardAbrir" class="ped hidden" style="border-left-color:var(--acc)">
+        <h3>🔓 Abrir caixa do dia</h3>
+        <p class="mut" style="font-size:.85rem">Informe o valor inicial em dinheiro (fundo de troco) na gaveta para iniciar o turno.</p>
+        <label>Operador</label>
+        <input id="cxOperador" readonly style="opacity:.8">
+        <label>Valor inicial / Fundo de troco (R$)</label>
+        <input id="cxValorInicial" type="number" min="0" step="0.01" inputmode="decimal" value="0.00" placeholder="0,00">
+        <label>Observação (opcional)</label>
+        <input id="cxObsAbrir" placeholder="Ex: Turno manhã / conferido na gaveta">
+        <button class="btn ok block" id="btnAbrirCaixa" style="margin-top:12px">🔓 Abrir caixa agora</button>
+      </div>
+
+      <div id="cxCardAberto" class="ped hidden" style="border-left-color:var(--ok)">
+        <div class="top">
+          <h3 style="margin:0">🟢 Caixa aberto</h3>
+          <span class="st entregue" id="cxInfoAbertura"></span>
+        </div>
+        <div id="cxResumoTurno" style="margin-top:10px"></div>
+
+        <details class="acord" style="margin-top:12px">
+          <summary>💸 Registrar sangria / reforço de caixa</summary>
+          <div style="display:flex;gap:8px;margin-bottom:8px">
+            <select id="cxMovTipo" style="flex:1">
+              <option value="sangria">➖ Sangria (retirada de dinheiro)</option>
+              <option value="suprimento">➕ Reforço / Suprimento</option>
+            </select>
+            <input id="cxMovValor" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="Valor (R$)" style="flex:1">
+          </div>
+          <input id="cxMovMotivo" placeholder="Motivo (ex: Pagamento gelo, troco extra...)">
+          <button type="button" class="btn sm pri" id="btnCxMov" style="margin-top:8px">Lançar movimentação</button>
+        </details>
+
+        <div id="cxListaMovs" style="margin-top:8px"></div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-top:14px;border:1px solid var(--line)">
+          <h4 style="margin:0 0 6px">🔒 Fechamento de caixa</h4>
+          <label>Dinheiro contado na gaveta (R$)</label>
+          <input id="cxValorContado" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Informe quanto há em dinheiro">
+          <div id="cxDiferenca" style="font-weight:800;margin-top:6px"></div>
+          <label>Observação de fechamento (opcional)</label>
+          <input id="cxObsFechar" placeholder="Ex: Tudo conferido, sem divergências">
+          <button class="btn err block" id="btnFecharCaixa" style="margin-top:12px">🔒 Fechar caixa e gerar resumo</button>
+        </div>
+      </div>
+
+      <div id="cxCardMestreInfo" class="ped hidden" style="border-left-color:var(--acc)">
+        <h3>👑 Visão do Mestre — Acompanhamento de Caixas</h3>
+        <p class="mut" style="font-size:.85rem">No login mestre não é obrigatório abrir caixa para operar o balcão ou estoque. Abaixo você acompanha todos os caixas abertos e fechados pela equipe.</p>
+      </div>
+
+      <h3 style="margin:16px 0 8px">📜 Histórico de caixas (últimos turnos)</h3>
+      <div id="cxHistorico"></div>
     </div>
 
     <!-- ================= PRODUTOS ================= -->
@@ -290,8 +352,8 @@ const hojeInicio = () => { const d = new Date(); d.setHours(0,0,0,0); return d; 
 const addDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dataInput = v => new Date(v + "T00:00:00");
 
-let pedidos = [], pedidosHist = null, produtos = [];
-let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null;
+let pedidos = [], pedidosHist = null, produtos = [], caixas = [], meuEmail = "";
+let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null, unsubCaixas = null;
 let primeiraCarga = true, ehMaster = false;
 let impressaoAtiva = false; // controlado em tempo real pelo config/loja
 
@@ -319,23 +381,40 @@ function beep(){
 }
 
 /* ---------- Login / permissões ---------- */
+function mostrarErroLogin(msg){
+  const el = $("loginErro");
+  el.textContent = msg;
+  el.classList.remove("hidden");
+}
 $("formLogin").addEventListener("submit", async e => {
   e.preventDefault(); iniciarAudio();
   $("loginErro").classList.add("hidden");
-  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("senha").value); }
-  catch (err) {
-    $("loginErro").textContent = "E-mail ou senha inválidos.";
-    $("loginErro").classList.remove("hidden");
+  const btn = $("btnEntrar");
+  btn.disabled = true; btn.textContent = "Entrando...";
+  try {
+    await signInWithEmailAndPassword(auth, $("email").value.trim(), $("senha").value);
+  } catch (err) {
+    const mapa = {
+      "auth/invalid-credential": "E-mail ou senha inválidos.",
+      "auth/wrong-password": "Senha incorreta.",
+      "auth/user-not-found": "Usuário não encontrado no Firebase Authentication.",
+      "auth/too-many-requests": "Muitas tentativas. Aguarde alguns minutos e tente novamente.",
+      "auth/network-request-failed": "Sem conexão com a internet."
+    };
+    mostrarErroLogin(mapa[err.code] || ("Erro ao entrar: " + (err.code || err.message)));
+    btn.disabled = false; btn.textContent = "Entrar";
   }
 });
 $("sair").onclick = () => signOut(auth);
 
 function limparTudo(){
-  [unsubPedidos, unsubProdutos, unsubEquipe, unsubConfig].forEach(u => u && u());
-  unsubPedidos = unsubProdutos = unsubEquipe = unsubConfig = null;
-  pedidos = []; pedidosHist = null; produtos = []; primeiraCarga = true; ehMaster = false;
+  [unsubPedidos, unsubProdutos, unsubEquipe, unsubConfig, unsubCaixas].forEach(u => u && u());
+  unsubPedidos = unsubProdutos = unsubEquipe = unsubConfig = unsubCaixas = null;
+  pedidos = []; pedidosHist = null; produtos = []; caixas = []; primeiraCarga = true; ehMaster = false; meuEmail = "";
 }
 onAuthStateChanged(auth, async user => {
+  const btn = $("btnEntrar");
+  if (btn){ btn.disabled = false; btn.textContent = "Entrar"; }
   if (!user){
     limparTudo();
     $("telaLogin").classList.remove("hidden"); $("telaApp").classList.add("hidden");
@@ -346,15 +425,15 @@ onAuthStateChanged(auth, async user => {
   if (!master){
     try {
       const s = await getDoc(doc(db, "equipe", email));
-      if (!s.exists()) throw new Error("sem acesso");
-    } catch {
+      if (!s.exists()) throw new Error("E-mail não cadastrado na coleção 'equipe'.");
+    } catch (err) {
       await signOut(auth);
-      $("loginErro").textContent = "Este usuário não tem permissão de acesso ao balcão.";
-      $("loginErro").classList.remove("hidden");
+      mostrarErroLogin("Acesso negado para (" + email + "): " + (err.code || err.message));
       return;
     }
   }
   ehMaster = master;
+  meuEmail = email;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
   $("acordProd").classList.toggle("hidden", !master);
@@ -494,6 +573,13 @@ function iniciarListeners(){
     aplicarEstadoImpressao(!!c.impressaoAtiva);
   }, () => {});
 
+  const qCx = query(collection(db, "caixas"), orderBy("abertoEm", "desc"));
+  unsubCaixas = onSnapshot(qCx, snap => {
+    caixas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    renderCaixa();
+    renderPdv();
+  }, err => console.error("Caixas:", err));
+
   if (ehMaster){
     unsubEquipe = onSnapshot(collection(db, "equipe"), snap => renderEquipe(snap.docs.map(d => d.data())), err => console.error(err));
   }
@@ -536,8 +622,7 @@ function msgCliente(p, status){
   (p.itens || []).forEach(i => L.push(`• ${i.qtd}x ${i.nome} = ${brl(i.subtotal)}`));
   L.push("", `*TOTAL: ${brl(p.total)}*`, `💳 Pagamento: ${p.pagamento}`);
   if (status !== "entregue" && status !== "cancelado" && !entrega) L.push("", `📍 *Retirada:* ${LOJA.endereco}`, `🗺 ${mapaUrl}`, `🕒 ${LOJA.horario}`);
-  return L.join("
-");
+  return L.join("\n");
 }
 function avisarCliente(p, status){
   window.open(`https://wa.me/${foneZap(p.cliente?.whatsapp)}?text=${encodeURIComponent(msgCliente(p, status))}`, "_blank");
@@ -566,8 +651,9 @@ function renderPedidos(){
   const total = validos.reduce((s, p) => s + (p.total || 0), 0);
   $("resumoDia").textContent = `${pedidosHist ? "Período buscado" : "Hoje"}: ${validos.length} pedido(s) · ${brl(total)}` +
     (lista.length !== validos.length ? ` · ${lista.length - validos.length} cancelado(s)` : "");
-  if (!lista.length){ $("listaPedidos").innerHTML = '<div class="vazio">Nenhum pedido encontrado.</div>'; return; }
+  if (!lista.length){ $("listaPedidos").innerHTML = '<div class="vazio">Nenhum pedido encontrado.</div>'; renderCaixa(); return; }
   $("listaPedidos").innerHTML = lista.map(cardPedido).join("");
+  renderCaixa();
 }
 function cardPedido(p){
   const entrega = p.modalidade === "Entrega", pdv = p.origem === "balcao";
@@ -712,7 +798,9 @@ function renderPdv(){
   $("pdvBoxRec").classList.toggle("hidden", !din);
   const rec = Number($("pdvRec").value) || 0;
   $("pdvTroco").textContent = din && rec > 0 ? (rec >= total ? `Troco: ${brl(rec - total)}` : `Faltam ${brl(total - rec)}`) : "";
-  $("pdvFinalizar").disabled = ids.length === 0;
+  const cxBloq = !ehMaster && !caixaAbertoAtual();
+  $("avisoCaixaFechado").classList.toggle("hidden", !cxBloq);
+  $("pdvFinalizar").disabled = ids.length === 0 || cxBloq;
 }
 $("pdvBusca").addEventListener("input", renderPdv);
 $("pdvPag").addEventListener("change", renderPdv);
@@ -750,7 +838,9 @@ $("pdvFinalizar").onclick = async () => {
         modalidade: "Retirada", endereco: null, itens, subtotal, taxaEntrega: 0, total: subtotal, economia,
         pagamento: pag, trocoPara: (pag === "Dinheiro" && rec > 0) ? rec : null,
         trocoValor: (pag === "Dinheiro" && rec > 0) ? Math.round((rec - subtotal) * 100) / 100 : null,
-        status: "entregue", impresso: true, origem: "balcao", dataHora: serverTimestamp()
+        status: "entregue", impresso: true, origem: "balcao",
+        operadorEmail: meuEmail, caixaId: caixaAbertoAtual()?.id || null,
+        dataHora: serverTimestamp()
       });
     });
     pdvCart = {}; $("pdvCliente").value = ""; $("pdvRec").value = "";
@@ -776,8 +866,7 @@ function renderAlerta(){
 $("alertaEstoque").addEventListener("click", e => {
   if (!e.target.closest("#btnListaRepor")) return;
   const txt = `*Reposição de estoque — ${NOME_LOJA}*
-` + baixos().map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("
-");
+` + baixos().map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("\n");
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
 });
 
@@ -924,8 +1013,7 @@ $("rCsv").onclick = () => {
     (p.itens || []).map(i => `${i.qtd}x ${i.nome}`).join(" | "),
     String(Number(p.total || 0).toFixed(2)).replace(".", ","), String(Number(p.economia || 0).toFixed(2)).replace(".", ","), p.pagamento
   ].map(c).join(";")));
-  baixar(`pedidos-${new Date().toISOString().slice(0, 10)}.csv`, "﻿" + linhas.join("
-"), "text/csv;charset=utf-8");
+  baixar(`pedidos-${new Date().toISOString().slice(0, 10)}.csv`, "\ufeff" + linhas.join("\r\n"), "text/csv;charset=utf-8");
 };
 function conv(v){
   if (v && typeof v.toDate === "function") return v.toDate().toISOString();
@@ -995,6 +1083,223 @@ $("listaEquipe").addEventListener("click", async e => {
     catch (err) { alert("Erro: " + err.message); }
   }
 });
+
+/* ---------- Abertura e Fechamento de Caixa ---------- */
+$("irAbrirCaixa").onclick = () => abrirAba("caixa");
+
+function caixaAbertoAtual(){
+  if (ehMaster) return null;
+  return caixas.find(c => c.status === "aberto" && (c.operadorEmail || "").toLowerCase() === meuEmail) || null;
+}
+
+function calcResumoCaixa(cx){
+  const iniMs = cx.abertoEm?.toDate ? cx.abertoEm.toDate().getTime() : 0;
+  const fimMs = cx.fechadoEm?.toDate ? cx.fechadoEm.toDate().getTime() : Date.now();
+  const opEmail = (cx.operadorEmail || "").toLowerCase();
+
+  // Considera vendas do operador no turno (ou todas as vendas concluídas no turno se não houver tag de operador)
+  const vendasTurno = pedidos.filter(p => {
+    if (p.status === "cancelado") return false;
+    const tMs = p.dataHora?.toDate ? p.dataHora.toDate().getTime() : 0;
+    if (tMs < iniMs || tMs > fimMs) return false;
+    if (p.operadorEmail) return p.operadorEmail.toLowerCase() === opEmail;
+    return p.status === "entregue";
+  });
+
+  let dinheiro = 0, pix = 0, cartao = 0;
+  vendasTurno.forEach(p => {
+    const v = Number(p.total) || 0;
+    if (p.pagamento === "Dinheiro") dinheiro += v;
+    else if (p.pagamento === "Pix") pix += v;
+    else cartao += v;
+  });
+
+  const movs = Array.isArray(cx.movimentacoes) ? cx.movimentacoes : [];
+  let sangrias = 0, suprimentos = 0;
+  movs.forEach(m => {
+    if (m.tipo === "sangria") sangrias += Number(m.valor) || 0;
+    else if (m.tipo === "suprimento") suprimentos += Number(m.valor) || 0;
+  });
+
+  const inicial = Number(cx.valorInicial) || 0;
+  const esperadoDinheiro = Math.round((inicial + dinheiro + suprimentos - sangrias) * 100) / 100;
+  const totalVendas = Math.round((dinheiro + pix + cartao) * 100) / 100;
+
+  return {
+    qtdVendas: vendasTurno.length,
+    inicial, dinheiro, pix, cartao, totalVendas,
+    sangrias, suprimentos, esperadoDinheiro, movs
+  };
+}
+
+function renderCaixa(){
+  const cx = caixaAbertoAtual();
+  $("badgeCaixa").classList.toggle("hidden", !cx);
+
+  if (ehMaster){
+    $("cxCardAbrir").classList.add("hidden");
+    $("cxCardAberto").classList.add("hidden");
+    $("cxCardMestreInfo").classList.remove("hidden");
+  } else if (cx){
+    $("cxCardMestreInfo").classList.add("hidden");
+    $("cxCardAbrir").classList.add("hidden");
+    $("cxCardAberto").classList.remove("hidden");
+    $("cxInfoAbertura").textContent = "Aberto às " + dataHora(cx.abertoEm);
+
+    const r = calcResumoCaixa(cx);
+    $("cxResumoTurno").innerHTML = `
+      <div class="kpis">
+        <div class="kpi"><small>Fundo inicial</small><b>${brl(r.inicial)}</b></div>
+        <div class="kpi"><small>Vendas dinheiro</small><b>${brl(r.dinheiro)}</b></div>
+        <div class="kpi"><small>Pix + Cartão</small><b>${brl(r.pix + r.cartao)}</b></div>
+        <div class="kpi"><small>Esperado gaveta</small><b style="color:var(--ok)">${brl(r.esperadoDinheiro)}</b></div>
+      </div>
+      <div class="mut" style="font-size:.82rem;margin-top:6px">
+        ${r.qtdVendas} venda(s) no turno · Pix: ${brl(r.pix)} · Cartão: ${brl(r.cartao)} · Reforços: +${brl(r.suprimentos)} · Sangrias: −${brl(r.sangrias)}
+      </div>`;
+
+    $("cxListaMovs").innerHTML = r.movs.length ? `<div style="margin-top:8px;font-size:.85rem"><b>Movimentações do turno:</b>` +
+      r.movs.map(m => `<div class="linha"><span>${m.tipo === "sangria" ? "➖ Sangria" : "➕ Reforço"}: ${esc(m.motivo || "—")}</span><b>${m.tipo === "sangria" ? "-" : "+"}${brl(m.valor)}</b></div>`).join("") +
+      `</div>` : "";
+
+    atualizarDifCaixa(r.esperadoDinheiro);
+  } else {
+    $("cxCardMestreInfo").classList.add("hidden");
+    $("cxCardAberto").classList.add("hidden");
+    $("cxCardAbrir").classList.remove("hidden");
+    $("cxOperador").value = meuEmail;
+  }
+
+  // Histórico de caixas (últimos 20)
+  const listaHist = caixas.slice(0, 20);
+  $("cxHistorico").innerHTML = listaHist.length ? listaHist.map(item => {
+    const aberto = item.status === "aberto";
+    const r = aberto ? calcResumoCaixa(item) : null;
+    const esp = aberto ? r.esperadoDinheiro : Number(item.valorEsperadoDinheiro || 0);
+    const cont = Number(item.valorContado || 0);
+    const dif = Number(item.diferenca || 0);
+    return `<article class="ped ${aberto ? "pronto" : "entregue"}">
+      <div class="top">
+        <b>👤 ${esc(item.operadorEmail || "Operador")}</b>
+        <span class="st ${aberto ? "pronto" : "entregue"}">${aberto ? "🟢 ABERTO" : "🔒 FECHADO"}</span>
+      </div>
+      <div class="mut" style="font-size:.82rem">
+        Abertura: ${dataHora(item.abertoEm)} (${brl(item.valorInicial)})
+        ${!aberto && item.fechadoEm ? ` · Fechamento: ${dataHora(item.fechadoEm)}` : ""}
+      </div>
+      ${aberto
+        ? `<div style="margin-top:6px">Vendas no turno: <b>${brl(r.totalVendas)}</b> · Esperado na gaveta agora: <b>${brl(esp)}</b></div>`
+        : `<div style="margin-top:6px">
+            Vendas: <b>${brl(item.totalVendas || 0)}</b> (Dinheiro: ${brl(item.vendasDinheiro || 0)} · Pix: ${brl(item.vendasPix || 0)} · Cartão: ${brl(item.vendasCartao || 0)})<br>
+            Esperado gaveta: <b>${brl(esp)}</b> · Contado: <b>${brl(cont)}</b> ·
+            Diferença: <b style="color:${dif === 0 ? "var(--ok)" : (dif > 0 ? "var(--acc)" : "var(--err)")}">${dif >= 0 ? "+" : ""}${brl(dif)}</b>
+          </div>`
+      }
+      ${item.obsAbertura ? `<div class="mut" style="font-size:.8rem">Obs. abertura: ${esc(item.obsAbertura)}</div>` : ""}
+      ${item.obsFechamento ? `<div class="mut" style="font-size:.8rem">Obs. fechamento: ${esc(item.obsFechamento)}</div>` : ""}
+    </article>`;
+  }).join("") : '<div class="vazio">Nenhum caixa registrado ainda.</div>';
+}
+
+function atualizarDifCaixa(esperado){
+  const raw = $("cxValorContado").value;
+  if (raw === ""){ $("cxDiferenca").textContent = ""; return; }
+  const cont = Number(raw) || 0;
+  const dif = Math.round((cont - esperado) * 100) / 100;
+  if (dif === 0) $("cxDiferenca").innerHTML = `<span style="color:var(--ok)">✅ Caixa batendo exato!</span>`;
+  else if (dif > 0) $("cxDiferenca").innerHTML = `<span style="color:var(--acc)">➕ Sobra de caixa: +${brl(dif)}</span>`;
+  else $("cxDiferenca").innerHTML = `<span style="color:var(--err)">⚠️ Quebra / falta de caixa: ${brl(dif)}</span>`;
+}
+$("cxValorContado").addEventListener("input", () => {
+  const cx = caixaAbertoAtual();
+  if (cx) atualizarDifCaixa(calcResumoCaixa(cx).esperadoDinheiro);
+});
+
+$("btnAbrirCaixa").onclick = async () => {
+  if (ehMaster) return;
+  if (caixaAbertoAtual()) return alert("Você já possui um caixa aberto.");
+  const valorInicial = Math.max(0, Number($("cxValorInicial").value) || 0);
+  const obsAbertura = $("cxObsAbrir").value.trim();
+  const btn = $("btnAbrirCaixa");
+  btn.disabled = true; btn.textContent = "Abrindo...";
+  try {
+    await addDoc(collection(db, "caixas"), {
+      operadorEmail: meuEmail,
+      valorInicial,
+      obsAbertura,
+      movimentacoes: [],
+      status: "aberto",
+      abertoEm: serverTimestamp()
+    });
+    $("cxValorInicial").value = "0.00";
+    $("cxObsAbrir").value = "";
+    toast("✅ Caixa aberto com sucesso!");
+  } catch (err) {
+    alert("Erro ao abrir caixa (verifique as regras do Firestore para 'caixas'): " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "🔓 Abrir caixa agora";
+  }
+};
+
+$("btnCxMov").onclick = async () => {
+  const cx = caixaAbertoAtual(); if (!cx) return;
+  const tipo = $("cxMovTipo").value;
+  const valor = Number($("cxMovValor").value) || 0;
+  const motivo = $("cxMovMotivo").value.trim();
+  if (valor <= 0) return alert("Informe um valor maior que zero.");
+  const btn = $("btnCxMov"); btn.disabled = true;
+  try {
+    const novas = [...(cx.movimentacoes || []), {
+      tipo, valor, motivo, hora: new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })
+    }];
+    await updateDoc(doc(db, "caixas", cx.id), { movimentacoes: novas });
+    $("cxMovValor").value = ""; $("cxMovMotivo").value = "";
+    toast(tipo === "sangria" ? "➖ Sangria registrada!" : "➕ Reforço registrado!");
+  } catch (err) {
+    alert("Erro ao registrar movimentação: " + err.message);
+  } finally {
+    btn.disabled = false;
+  }
+};
+
+$("btnFecharCaixa").onclick = async () => {
+  const cx = caixaAbertoAtual(); if (!cx) return;
+  if ($("cxValorContado").value === "") return alert("Informe o valor em dinheiro contado na gaveta antes de fechar.");
+  const valorContado = Math.max(0, Number($("cxValorContado").value) || 0);
+  const r = calcResumoCaixa(cx);
+  const diferenca = Math.round((valorContado - r.esperadoDinheiro) * 100) / 100;
+  if (!confirm(`Confirmar fechamento do caixa?
+
+Esperado em dinheiro: ${brl(r.esperadoDinheiro)}
+Contado na gaveta: ${brl(valorContado)}
+Diferença: ${difTexto(diferenca)}`)) return;
+
+  const btn = $("btnFecharCaixa"); btn.disabled = true; btn.textContent = "Fechando...";
+  try {
+    await updateDoc(doc(db, "caixas", cx.id), {
+      status: "fechado",
+      fechadoEm: serverTimestamp(),
+      qtdVendas: r.qtdVendas,
+      vendasDinheiro: r.dinheiro,
+      vendasPix: r.pix,
+      vendasCartao: r.cartao,
+      totalVendas: r.totalVendas,
+      totalSangrias: r.sangrias,
+      totalSuprimentos: r.suprimentos,
+      valorEsperadoDinheiro: r.esperadoDinheiro,
+      valorContado,
+      diferenca,
+      obsFechamento: $("cxObsFechar").value.trim()
+    });
+    $("cxValorContado").value = ""; $("cxObsFechar").value = "";
+    toast("🔒 Caixa fechado e salvo no histórico!");
+  } catch (err) {
+    alert("Erro ao fechar caixa: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "🔒 Fechar caixa e gerar resumo";
+  }
+};
+function difTexto(d){ return d === 0 ? "R$ 0,00 (exato)" : ((d > 0 ? "+" : "") + brl(d)); }
 
 /* ---------- Leitor de código de barras (câmera) ---------- */
 const norm = c => String(c || "").replace(/\D/g, "").replace(/^0+/, "");
@@ -1133,6 +1438,22 @@ $("pdvScan").onclick = () => abrirScanner("Venda — ler produtos", cod => {
   const r = pdvAdd(p.id, 1, true);
   return r === "max" ? `⚠️ ${p.nome}: sem mais estoque` : `✅ ${p.nome} (${pdvCart[p.id] || 0} un.)`;
 }, true);
+</script>
+<script>
+  if (location.protocol === "file:" || location.protocol === "content:") {
+    var el = document.getElementById("loginErro");
+    if (el) {
+      el.textContent = "Atenção: você abriu o arquivo direto da pasta do aparelho (" + location.protocol + "). Abra pelo link https:// do seu site.";
+      el.classList.remove("hidden");
+    }
+  }
+  window.addEventListener("error", function(e) {
+    var el = document.getElementById("loginErro");
+    if (el && e && e.message) {
+      el.textContent = "Erro no sistema: " + e.message;
+      el.classList.remove("hidden");
+    }
+  }, true);
 </script>
 </body>
 </html>
