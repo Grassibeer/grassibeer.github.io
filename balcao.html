@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Balcão — Grassi beer</title>
 <link rel="icon" href="logo.jpg">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <style>
 body{padding-bottom:88px!important}
 .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(14,16,20,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
@@ -28,6 +28,13 @@ body{padding-bottom:88px!important}
 .acord>summary::after{content:"▾";float:right;color:var(--mut)}
 .acord[open]>summary::after{content:"▴"}
 .acord[open]{padding-bottom:14px}
+.scan{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:14px}
+.scan-box{background:var(--panel);border-radius:16px;padding:14px;width:100%;max-width:460px}
+.scan-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.scan-video{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scan-video video{width:100%;height:100%;object-fit:cover}
+.scan-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid var(--acc);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.38)}
+.scan-manual{display:flex;gap:8px;margin-top:10px}
 </style>
 </head>
 <body style="padding-bottom:30px">
@@ -94,7 +101,7 @@ body{padding-bottom:88px!important}
 
     <!-- ================= VENDA BALCÃO (PDV) ================= -->
     <div id="aba-pdv" class="hidden">
-      <input id="pdvBusca" type="search" placeholder="🔎 Buscar produto para vender..." style="margin-bottom:10px">
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pdvBusca" type="search" placeholder="🔎 Buscar produto para vender..."><button class="btn pri" id="pdvScan" style="flex:0 0 auto">📷 Ler</button></div>
       <div id="pdvLista"></div>
       <div class="ped" style="border-left-color:var(--ok);margin-top:14px">
         <h3>🧾 Venda atual</h3>
@@ -115,6 +122,7 @@ body{padding-bottom:88px!important}
 
     <!-- ================= PRODUTOS ================= -->
     <div id="aba-produtos" class="hidden">
+      <button class="btn pri block" id="btnEscanear" style="margin-bottom:12px">📷 Escanear produto (cadastrar ou dar entrada)</button>
       <details class="acord" id="cardFaixa">
         <summary>📣 Faixa de promoção na loja</summary>
         <label>Texto (aparece no topo da loja)</label>
@@ -129,6 +137,7 @@ body{padding-bottom:88px!important}
         <input type="hidden" id="pId">
         <div class="form-grid">
           <div class="full"><label>Nome</label><input id="pNome" required></div>
+          <div class="full"><label>Código de barras (opcional)</label><div style="display:flex;gap:8px"><input id="pCod" inputmode="numeric" placeholder="Escaneie ou digite"><button type="button" class="btn" id="pScan" style="flex:0 0 auto">📷</button></div></div>
           <div><label>Categoria</label>
             <select id="pCat">
               <option>Cervejas</option><option>Destilados</option><option>Refrigerantes/Águas</option>
@@ -192,6 +201,16 @@ body{padding-bottom:88px!important}
     </div>
   </main>
 </section>
+
+<!-- LEITOR DE CÓDIGO DE BARRAS (câmera) -->
+<div id="scanModal" class="scan hidden">
+  <div class="scan-box">
+    <div class="scan-top"><b id="scanTitulo">Ler código de barras</b><button class="btn sm" id="scanFechar">Fechar</button></div>
+    <div class="scan-video"><video id="scanVideo" playsinline muted></video><div class="scan-mira"></div></div>
+    <div id="scanMsg" class="mut" style="margin-top:8px;min-height:2.6em;font-size:.9rem">Aponte a câmera para o código de barras</div>
+    <div class="scan-manual"><input id="scanManual" inputmode="numeric" placeholder="ou digite o código"><button class="btn pri sm" id="scanOk">OK</button></div>
+  </div>
+</div>
 
 <!-- ÁREA DE IMPRESSÃO (única coisa visível no @media print) — deve ficar direto dentro do <body> -->
 <div id="area-impressao"></div>
@@ -585,13 +604,14 @@ function linhaCalc(p, q){
 
 /* ---------- Venda balcão (PDV) ---------- */
 let pdvCart = {};
-function pdvAdd(id, n){
+function pdvAdd(id, n, silent){
   const p = produtos.find(x => x.id === id); if (!p) return;
   const est = Number(p.estoque) || 0, atual = pdvCart[id] || 0;
   const novo = Math.max(0, Math.min(atual + n, est));
-  if (novo === atual && n > 0) return alert("Estoque máximo atingido (" + est + " un.).");
+  if (novo === atual && n > 0) return silent ? "max" : alert("Estoque máximo atingido (" + est + " un.).");
   if (novo <= 0) delete pdvCart[id]; else pdvCart[id] = novo;
   renderPdv();
+  return "ok";
 }
 function pdvTotal(){
   let total = 0, eco = 0;
@@ -742,7 +762,7 @@ $("listaProdutos").addEventListener("click", async e => {
 });
 function editar(id){
   const p = produtos.find(x => x.id === id); if (!p) return;
-  $("pId").value = id; $("pNome").value = p.nome || ""; $("pCat").value = p.categoria || "Cervejas";
+  $("pId").value = id; $("pNome").value = p.nome || ""; $("pCod").value = p.codigoBarras || ""; $("pCat").value = p.categoria || "Cervejas";
   $("pEst").value = p.estoque ?? 0; $("pMin").value = p.estoqueMinimo ?? 0; $("pVar").value = p.precoVarejo ?? "";
   $("pQtdAt").value = p.qtdAtacado ?? 0; $("pPrAt").value = p.precoAtacado ?? ""; $("pImg").value = p.imagemUrl || "";
   $("pSelo").value = p.selo || ""; $("pDestaque").checked = !!p.destaque;
@@ -758,6 +778,7 @@ $("formProd").addEventListener("submit", async e => {
   e.preventDefault();
   const dados = {
     nome: $("pNome").value.trim(), categoria: $("pCat").value,
+    codigoBarras: $("pCod").value.replace(/\D/g, ""),
     estoque: parseInt($("pEst").value, 10) || 0,
     estoqueMinimo: parseInt($("pMin").value, 10) || 0,
     precoVarejo: Number($("pVar").value) || 0,
@@ -766,6 +787,10 @@ $("formProd").addEventListener("submit", async e => {
     selo: $("pSelo").value, destaque: $("pDestaque").checked,
     imagemUrl: $("pImg").value.trim()
   };
+  if (dados.codigoBarras){
+    const outro = produtos.find(x => norm(x.codigoBarras) === norm(dados.codigoBarras) && x.id !== $("pId").value);
+    if (outro) return alert(`Este código de barras já está cadastrado em "${outro.nome}".`);
+  }
   if (dados.qtdAtacado > 0 && dados.precoAtacado <= 0) return alert("Informe o preço de atacado ou zere a quantidade de atacado.");
   try {
     const id = $("pId").value;
@@ -917,6 +942,146 @@ $("listaEquipe").addEventListener("click", async e => {
     catch (err) { alert("Erro: " + err.message); }
   }
 });
+
+/* ---------- Leitor de código de barras (câmera) ---------- */
+const norm = c => String(c || "").replace(/\D/g, "").replace(/^0+/, "");
+const achaPorCodigo = c => produtos.find(p => p.codigoBarras && norm(p.codigoBarras) === norm(c));
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";   // só usado em navegadores sem BarcodeDetector (ex: iPhone)
+function carregarScript(url){
+  return new Promise((ok, falha) => {
+    if (window.ZXing) return ok();
+    const s = document.createElement("script"); s.src = url; s.onload = ok;
+    s.onerror = () => falha(new Error("Falha ao carregar o leitor")); document.head.appendChild(s);
+  });
+}
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.style.bottom = "100px"; t.style.maxWidth = "88vw"; t.style.width = "max-content"; t.style.textAlign = "center"; t.style.borderRadius = "14px"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4200);
+}
+let scanAtivo = null;
+function fecharScanner(){ if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; } $("scanModal").classList.add("hidden"); }
+$("scanFechar").onclick = fecharScanner;
+
+async function abrirScanner(titulo, onCodigo, continuo = false){
+  if (scanAtivo) fecharScanner();
+  $("scanTitulo").textContent = titulo; $("scanManual").value = "";
+  $("scanMsg").textContent = "Aponte a câmera para o código de barras";
+  $("scanModal").classList.remove("hidden");
+  const video = $("scanVideo");
+  let stream = null, reader = null, ativo = true, ultimo = "", ultimoT = 0;
+  const parar = () => {
+    ativo = false;
+    try { reader && reader.reset(); } catch {}
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  };
+  scanAtivo = { parar };
+  const tratar = codigo => {
+    codigo = String(codigo || "").trim(); if (!codigo) return;
+    const agora = Date.now();
+    if (codigo === ultimo && agora - ultimoT < 1800) return;     // evita ler o mesmo código várias vezes seguidas
+    ultimo = codigo; ultimoT = agora;
+    try { navigator.vibrate && navigator.vibrate(80); } catch {}
+    if (!continuo) fecharScanner();
+    Promise.resolve(onCodigo(codigo)).then(m => {
+      if (!m) return;
+      if (continuo) $("scanMsg").textContent = m; else toast(m);
+    }).catch(err => toast("Erro: " + err.message));
+  };
+  $("scanOk").onclick = () => { tratar($("scanManual").value); $("scanManual").value = ""; };
+  $("scanManual").onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); $("scanOk").click(); } };
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("sem-camera");
+    if ("BarcodeDetector" in window){
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      if (!ativo){ stream.getTracks().forEach(t => t.stop()); return; }
+      video.srcObject = stream; await video.play();
+      let det;
+      try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); }
+      catch { det = new BarcodeDetector(); }
+      const loop = async () => {
+        if (!ativo) return;
+        try { const r = await det.detect(video); if (r.length) tratar(r[0].rawValue); } catch {}
+        if (ativo) setTimeout(loop, 180);
+      };
+      loop();
+    } else {
+      $("scanMsg").textContent = "Carregando leitor...";
+      await carregarScript(ZXING_URL);
+      if (!ativo) return;
+      reader = new ZXing.BrowserMultiFormatReader();
+      $("scanMsg").textContent = "Aponte a câmera para o código de barras";
+      await reader.decodeFromConstraints({ video: { facingMode: "environment" }, audio: false }, video, res => { if (res) tratar(res.getText()); });
+    }
+  } catch (err) {
+    console.error(err);
+    if (ativo) $("scanMsg").textContent = "Não consegui abrir a câmera (permita o acesso à câmera nas configurações do navegador). Você pode digitar o código abaixo.";
+  }
+}
+
+/* consulta gratuita ao Open Food Facts (nome, foto e categoria aproximada) */
+async function buscarNaWeb(cod){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cod)}.json?fields=product_name,product_name_pt,brands,quantity,image_front_small_url,categories_tags`, { signal: ctl.signal });
+    const j = await r.json();
+    if (j.status !== 1 || !j.product) return null;
+    const p = j.product;
+    const base = (p.product_name_pt || p.product_name || "").trim();
+    const marca = (p.brands || "").split(",")[0].trim();
+    if (!base && !marca) return null;
+    let nome = base || marca;
+    if (marca && !nome.toLowerCase().includes(marca.toLowerCase())) nome = marca + " " + nome;
+    if (p.quantity && !nome.toLowerCase().includes(String(p.quantity).toLowerCase())) nome += " " + p.quantity;
+    const tags = (p.categories_tags || []).join(" ");
+    let categoria = "";
+    if (/beers/.test(tags)) categoria = "Cervejas";
+    else if (/spirits|liquors|wines|alcoholic/.test(tags)) categoria = "Destilados";
+    else if (/sodas|waters|soft-drinks|juices|beverages/.test(tags)) categoria = "Refrigerantes/Águas";
+    return { nome, imagem: p.image_front_small_url || "", categoria };
+  } catch { return null; }
+  finally { clearTimeout(t); }
+}
+function preencherDaWeb(info){
+  $("pNome").value = info.nome;
+  if (info.categoria) $("pCat").value = info.categoria;
+  if (info.imagem) $("pImg").value = info.imagem;
+}
+
+/* Produtos: escanear para cadastrar ou dar entrada */
+$("btnEscanear").onclick = () => abrirScanner("Escanear produto", async cod => {
+  const p = achaPorCodigo(cod);
+  if (p){
+    $("filtroProd").value = p.nome; renderProdutos();
+    return `✅ ${p.nome} — use +12, +24 ou "Definir" para dar entrada.`;
+  }
+  if (!ehMaster) return "❌ Produto não cadastrado. Peça ao responsável (login mestre) para cadastrar.";
+  limparForm(); $("filtroProd").value = ""; renderProdutos();
+  $("pCod").value = cod.replace(/\D/g, ""); $("acordProd").open = true;
+  $("acordProd").scrollIntoView({ behavior: "smooth" });
+  const info = await buscarNaWeb(cod);
+  if (info){ preencherDaWeb(info); return "✅ Produto encontrado na base online. Confira o nome e informe preços e estoque."; }
+  return "Código lido, mas não achei na base online. Preencha o nome e os preços.";
+});
+/* Cadastro: botão 📷 ao lado do campo de código */
+$("pScan").onclick = () => abrirScanner("Ler código do produto", async cod => {
+  $("pCod").value = cod.replace(/\D/g, "");
+  const outro = produtos.find(x => norm(x.codigoBarras) === norm(cod) && x.id !== $("pId").value);
+  if (outro) return `⚠️ Este código já está cadastrado em "${outro.nome}".`;
+  if (!$("pNome").value.trim() && !$("pId").value){
+    const info = await buscarNaWeb(cod);
+    if (info){ preencherDaWeb(info); return "✅ Dados preenchidos pela base online. Confira."; }
+    return "Código lido. Não achei na base online, preencha o nome.";
+  }
+  return "✅ Código lido.";
+});
+/* Venda balcão: leitura contínua, cada leitura soma 1 unidade */
+$("pdvScan").onclick = () => abrirScanner("Venda — ler produtos", cod => {
+  const p = achaPorCodigo(cod);
+  if (!p) return `❌ Código ${cod} não cadastrado`;
+  const r = pdvAdd(p.id, 1, true);
+  return r === "max" ? `⚠️ ${p.nome}: sem mais estoque` : `✅ ${p.nome} (${pdvCart[p.id] || 0} un.)`;
+}, true);
 </script>
 </body>
 </html>

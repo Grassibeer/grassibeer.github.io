@@ -3,24 +3,40 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0e1014">
+<meta name="theme-color" content="#1c2540">
 <title>Grassi beer — Distribuidora de Bebidas</title>
 <link rel="icon" href="logo.jpg">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
-<body>
+<body class="loja">
 
-<header class="topo">
-  <div style="display:flex;align-items:center;gap:10px"><img src="logo.jpg" alt="Grassi beer" width="46" height="46" style="border-radius:50%;flex:0 0 auto"><h1 id="lojaNome">Grassi beer</h1></div>
-  <div class="sub">Peça pelo celular · Atacado a partir da quantidade indicada</div>
-  <button id="btnInstalar" class="btn sm pri hidden" style="margin-bottom:8px">📲 Instalar app na tela inicial</button>
-  <input id="busca" type="search" placeholder="🔎 Buscar produto..." autocomplete="off">
+<header class="lj-head">
+  <div class="lj-row">
+    <button class="lj-ic" id="abrirMenu" aria-label="Categorias">☰</button>
+    <div class="lj-brand"><img src="logo.jpg" alt="Grassi beer"><span id="lojaNome">Grassi beer</span></div>
+    <button class="lj-ic" id="topoCarrinho" aria-label="Carrinho">🛒<span class="lj-badge hidden" id="topoQtd">0</span></button>
+  </div>
+  <div class="lj-busca"><span>🔎</span><input id="busca" type="search" placeholder="Buscar produtos..." autocomplete="off"></div>
   <div class="cats" id="cats"></div>
 </header>
+<div class="lj-info" id="ljInfo"></div>
+
+<!-- Menu lateral de categorias -->
+<div class="lj-overlay hidden" id="overlay"></div>
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <div class="dr-head"><button class="dr-x" id="fecharMenu" aria-label="Fechar">✕</button><span>CATEGORIAS</span></div>
+  <div class="dr-lista" id="drLista"></div>
+  <div class="dr-info">
+    <div>📍 <span id="drEnd"></span></div>
+    <div style="margin:4px 0 8px">🕒 <span id="drHora"></span></div>
+    <a id="drZap" target="_blank" rel="noopener">💬 Falar no WhatsApp</a>
+    <button id="btnInstalar" class="btn sm pri hidden" style="margin-top:10px;display:block">📲 Instalar app na tela inicial</button>
+  </div>
+</aside>
 
 <main class="wrap">
   <div id="faixa" class="faixa hidden"></div>
@@ -217,7 +233,24 @@ const pagamento  = () => document.querySelector('input[name="pag"]:checked').val
 function renderCats(){
   $("cats").innerHTML = CATEGORIAS.map(c =>
     `<button class="chip ${c===catAtual?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+  const ic = {"Todos":"🛍️","🔥 Ofertas":"🔥", ...EMOJI};
+  $("drLista").innerHTML = CATEGORIAS.map(c =>
+    `<button class="dr-item ${c===catAtual?"on":""}" data-cat="${esc(c)}"><span class="ic">${ic[c]||"🍻"}</span><span class="nm">${c==="Todos"?"Todos os produtos":esc(c.replace("🔥 ",""))}</span><span class="ch">›</span></button>`).join("");
 }
+function abrirDrawer(){ $("drawer").classList.add("open"); $("overlay").classList.remove("hidden"); $("drawer").setAttribute("aria-hidden","false"); }
+function fecharDrawer(){ $("drawer").classList.remove("open"); $("overlay").classList.add("hidden"); $("drawer").setAttribute("aria-hidden","true"); }
+$("abrirMenu").onclick = abrirDrawer;
+$("fecharMenu").onclick = fecharDrawer;
+$("overlay").onclick = fecharDrawer;
+$("drLista").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]"); if (!b) return;
+  catAtual = b.dataset.cat; renderCats(); renderGrid(); fecharDrawer(); window.scrollTo({ top: 0, behavior: "smooth" });
+});
+$("topoCarrinho").onclick = () => $("sheet").classList.remove("hidden");
+$("drEnd").textContent = LOJA.endereco;
+$("drHora").textContent = LOJA.horario || "";
+$("drZap").href = "https://wa.me/" + LOJA.whatsapp;
+$("ljInfo").textContent = "🕒 " + (LOJA.horario || "") + "  ·  📍 Retirada: " + LOJA.endereco;
 function renderGrid(){
   const t = termo.trim().toLowerCase();
   const lista = produtos.filter(p =>
@@ -242,8 +275,9 @@ function renderGrid(){
         <div class="preco">${brl(p.precoVarejo)} un.</div>
         ${atac}
         <div class="ctrl">
-          ${q>0 ? `<button class="btn sm" data-add="${p.id}" data-n="-1">−</button><span class="qtd">${q}</span>` : ""}
-          <button class="btn sm pri" data-add="${p.id}" data-n="1" ${esg?"disabled":""}>+1</button>
+          ${q>0
+            ? `<div class="step"><button class="btn sm" data-add="${p.id}" data-n="-1">−</button><span class="qtd">${q}</span><button class="btn sm" data-add="${p.id}" data-n="1">+</button></div>`
+            : `<button class="btn sm pri add" data-add="${p.id}" data-n="1" ${esg?"disabled":""}>Adicionar</button>`}
           <button class="btn sm pri" data-add="${p.id}" data-n="${rapido}" ${esg?"disabled":""}>+${rapido}</button>
         </div>
       </div></article>`;
@@ -255,6 +289,7 @@ function renderCarrinho(){
   $("barra").classList.toggle("hidden", t.itens === 0);
   $("barraQtd").textContent = `🛒 ${t.itens} ${t.itens===1?"item":"itens"}`;
   $("barraTotal").textContent = brl(t.total);
+  $("topoQtd").textContent = t.itens; $("topoQtd").classList.toggle("hidden", t.itens === 0);
 
   const ids = Object.keys(carrinho);
   $("itensCarrinho").innerHTML = ids.length ? ids.map(id => {
