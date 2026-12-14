@@ -6,7 +6,29 @@
 <meta name="robots" content="noindex,nofollow">
 <title>Balcão — Grassi beer</title>
 <link rel="icon" href="logo.jpg">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
+<style>
+body{padding-bottom:88px!important}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(14,16,20,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tb-logo{width:38px;height:38px;border-radius:50%;flex:0 0 auto}
+.tb-txt{flex:1;min-width:0}
+.tb-titulo{font-weight:800;font-size:1.15rem;line-height:1.15}
+.tb-sub{font-size:.7rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-sair{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 12px;font-size:.85rem;cursor:pointer}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+.bn-item{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--mut);padding:7px 2px 5px;border-radius:12px;font-size:.68rem;font-weight:700;cursor:pointer}
+.bn-item .ic{font-size:1.35rem;filter:grayscale(1);opacity:.65}
+.bn-item.on{color:var(--acc)}
+.bn-item.on .ic{filter:none;opacity:1}
+.bn-item.on::before{content:"";position:absolute;top:-7px;width:30px;height:3px;border-radius:3px;background:var(--acc)}
+.badge{position:absolute;top:1px;left:calc(50% + 6px);background:var(--err);color:#fff;border-radius:999px;font-size:.68rem;font-weight:800;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
+.acord{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:0 14px}
+.acord>summary{padding:14px 0;font-weight:800;cursor:pointer;list-style:none}
+.acord>summary::-webkit-details-marker{display:none}
+.acord>summary::after{content:"▾";float:right;color:var(--mut)}
+.acord[open]>summary::after{content:"▴"}
+.acord[open]{padding-bottom:14px}
+</style>
 </head>
 <body style="padding-bottom:30px">
 
@@ -26,24 +48,20 @@
 
 <!-- PAINEL -->
 <section id="telaApp" class="hidden">
-  <div class="nav">
-    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">
-      <span class="burger">☰</span><span id="menuLabel">📋 Pedidos</span><span class="chev">▾</span>
-      <span id="badgeNovos" class="badge hidden">0</span>
-    </button>
-    <span class="sp"></span>
+  <header class="topbar">
+    <img src="logo.jpg" class="tb-logo" alt="">
+    <div class="tb-txt"><div class="tb-titulo" id="tituloAba">Pedidos</div><div class="tb-sub" id="quemSou"></div></div>
     <label class="sw"><input type="checkbox" id="autoPrint" checked> Impressão automática</label>
-    <button class="btn sm" id="sair">Sair</button>
+    <button class="tb-sair" id="sair">Sair</button>
+  </header>
 
-    <div class="menu" id="menu" role="menu">
-      <div class="quem" id="quemSou"></div>
-      <button class="tab on" data-tab="pedidos">📋 Pedidos</button>
-      <button class="tab" data-tab="pdv">🧾 Venda balcão</button>
-      <button class="tab" data-tab="produtos">📦 Produtos e estoque</button>
-      <button class="tab" data-tab="relatorios">📊 Relatórios</button>
-      <button class="tab hidden" id="tabEquipe" data-tab="equipe">👥 Equipe</button>
-    </div>
-  </div>
+  <nav class="bnav">
+    <button class="bn-item on" data-tab="pedidos" data-title="Pedidos"><span class="ic">📋</span><span>Pedidos</span><span id="badgeNovos" class="badge hidden">0</span></button>
+    <button class="bn-item" data-tab="pdv" data-title="Venda balcão"><span class="ic">🧾</span><span>Balcão</span></button>
+    <button class="bn-item" data-tab="produtos" data-title="Produtos e estoque"><span class="ic">📦</span><span>Produtos</span></button>
+    <button class="bn-item" data-tab="relatorios" data-title="Relatórios"><span class="ic">📊</span><span>Relatórios</span></button>
+    <button class="bn-item hidden" id="tabEquipe" data-tab="equipe" data-title="Equipe"><span class="ic">👥</span><span>Equipe</span></button>
+  </nav>
 
   <main class="wrap">
     <div id="alertaEstoque" class="alerta hidden"></div>
@@ -61,12 +79,15 @@
           <option value="cancelado">Cancelado</option>
         </select>
       </div>
-      <div class="filtros">
-        <input id="hDe" type="date" title="De">
-        <input id="hAte" type="date" title="Até">
-        <button class="btn sm" id="hBuscar">Buscar período</button>
-        <button class="btn sm hidden" id="hVoltar">Voltar para hoje</button>
-      </div>
+      <details class="acord">
+        <summary>📅 Buscar por período</summary>
+        <div class="filtros">
+          <input id="hDe" type="date" title="De">
+          <input id="hAte" type="date" title="Até">
+          <button class="btn sm" id="hBuscar">Buscar período</button>
+          <button class="btn sm hidden" id="hVoltar">Voltar para hoje</button>
+        </div>
+      </details>
       <div class="mut" id="resumoDia" style="margin-bottom:10px"></div>
       <div id="listaPedidos"></div>
     </div>
@@ -94,16 +115,17 @@
 
     <!-- ================= PRODUTOS ================= -->
     <div id="aba-produtos" class="hidden">
-      <div class="ped" id="cardFaixa" style="border-left-color:var(--info)">
-        <h3>📣 Faixa de promoção na loja</h3>
+      <details class="acord" id="cardFaixa">
+        <summary>📣 Faixa de promoção na loja</summary>
         <label>Texto (aparece no topo da loja)</label>
         <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
         <label class="sw" style="margin-top:10px"><input type="checkbox" id="faixaAtiva"> Mostrar a faixa na loja</label>
         <button class="btn sm pri" id="faixaSalvar" style="margin-top:10px">Salvar faixa</button>
-      </div>
+      </details>
 
-      <form id="formProd" class="ped" style="border-left-color:var(--acc)">
-        <h3 id="tituloForm">Cadastrar produto</h3>
+      <details class="acord" id="acordProd">
+      <summary id="tituloForm">➕ Cadastrar produto</summary>
+      <form id="formProd">
         <input type="hidden" id="pId">
         <div class="form-grid">
           <div class="full"><label>Nome</label><input id="pNome" required></div>
@@ -128,6 +150,7 @@
           <button class="btn hidden" type="button" id="cancelarEdicao">Cancelar edição</button>
         </div>
       </form>
+      </details>
       <input id="filtroProd" type="search" placeholder="🔎 Filtrar produtos..." style="margin-bottom:10px">
       <div id="listaProdutos"></div>
     </div>
@@ -293,30 +316,21 @@ onAuthStateChanged(auth, async user => {
   ehMaster = master;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
-  $("formProd").classList.toggle("hidden", !master);      // só o mestre cadastra/edita preço
+  $("acordProd").classList.toggle("hidden", !master);      // só o mestre cadastra/edita preço
   $("cardFaixa").classList.toggle("hidden", !master);
   $("quemSou").textContent = (master ? "👑 " : "👤 ") + email;
   iniciarListeners();
 });
 
 /* ---------- Abas ---------- */
-function fecharMenu(){ $("menu").classList.remove("open"); $("menuBtn").classList.remove("aberto"); $("menuBtn").setAttribute("aria-expanded","false"); }
 function abrirAba(nome){
-  document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === nome));
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === nome));
   document.querySelectorAll('[id^="aba-"]').forEach(x => x.classList.toggle("hidden", x.id !== "aba-" + nome));
-  const b = document.querySelector('.tab[data-tab="' + nome + '"]');
-  if (b) $("menuLabel").textContent = b.textContent.trim();
-  fecharMenu(); window.scrollTo({ top: 0 });
+  const b = document.querySelector('[data-tab="' + nome + '"]');
+  if (b) $("tituloAba").textContent = b.dataset.title;
+  window.scrollTo({ top: 0 });
 }
-document.querySelectorAll(".tab").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
-$("menuBtn").onclick = e => {
-  e.stopPropagation();
-  const abrir = !$("menu").classList.contains("open");
-  $("menu").classList.toggle("open", abrir); $("menuBtn").classList.toggle("aberto", abrir);
-  $("menuBtn").setAttribute("aria-expanded", String(abrir));
-};
-document.addEventListener("click", e => { if (!e.target.closest("#menu")) fecharMenu(); });
-document.addEventListener("keydown", e => { if (e.key === "Escape") fecharMenu(); });
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
 
 /* ---------- Impressão automática (opcional) ---------- */
 let autoPrint = IMPRESSAO_ATIVA;
@@ -732,12 +746,12 @@ function editar(id){
   $("pEst").value = p.estoque ?? 0; $("pMin").value = p.estoqueMinimo ?? 0; $("pVar").value = p.precoVarejo ?? "";
   $("pQtdAt").value = p.qtdAtacado ?? 0; $("pPrAt").value = p.precoAtacado ?? ""; $("pImg").value = p.imagemUrl || "";
   $("pSelo").value = p.selo || ""; $("pDestaque").checked = !!p.destaque;
-  $("tituloForm").textContent = "Editar produto"; $("cancelarEdicao").classList.remove("hidden");
+  $("tituloForm").textContent = "✏️ Editar produto"; $("acordProd").open = true; $("cancelarEdicao").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function limparForm(){
   $("formProd").reset(); $("pId").value = "";
-  $("tituloForm").textContent = "Cadastrar produto"; $("cancelarEdicao").classList.add("hidden");
+  $("tituloForm").textContent = "➕ Cadastrar produto"; $("acordProd").open = false; $("cancelarEdicao").classList.add("hidden");
 }
 $("cancelarEdicao").onclick = limparForm;
 $("formProd").addEventListener("submit", async e => {
