@@ -11,6 +11,17 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css?v=5">
+<style>
+.subcats{display:flex;gap:6px;overflow-x:auto;padding:6px 0 4px;scrollbar-width:none;border-top:1px solid rgba(255,255,255,.12);margin-top:6px}
+.subcats::-webkit-scrollbar{display:none}
+.subcats.hidden{display:none}
+.lj-head .subcats .chip{padding:5px 11px;font-size:.8rem;background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14);color:rgba(255,255,255,.88)}
+.lj-head .subcats .chip.on{background:#fff;color:#1c2540;border-color:#fff;font-weight:700}
+.dr-sub{padding-left:34px;background:var(--panel2);border-bottom:1px solid var(--line)}
+.dr-sub-item{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:0;border-bottom:1px solid rgba(0,0,0,.05);padding:11px 16px 11px 32px;text-align:left;font-size:.9rem;color:var(--txt);cursor:pointer}
+.dr-sub-item:last-child{border-bottom:0}
+.dr-sub-item.on{color:var(--acc2);font-weight:700}
+</style>
 </head>
 <body class="loja">
 
@@ -22,6 +33,7 @@
   </div>
   <div class="lj-busca"><span>🔎</span><input id="busca" type="search" placeholder="Buscar produtos..." autocomplete="off"></div>
   <div class="cats" id="cats"></div>
+  <div class="subcats hidden" id="subcats"></div>
 </header>
 <div class="lj-info" id="ljInfo"></div>
 
@@ -159,7 +171,7 @@ if (APPCHECK_SITE_KEY) {
 }
 const db = getFirestore(app);
 
-const CATEGORIAS = ["Todos","🔥 Ofertas","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
+const CATEGORIAS_BASE = ["Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
 const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁","Mercearia":"🛒","Tabacaria":"🚬","Gerais":"📦"};
 
 const $ = id => document.getElementById(id);
@@ -169,7 +181,61 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt
 let produtos = [];
 let carrinho = {};
 let catAtual = "Todos";
+let subAtual = "Todas";
 let termo = "";
+
+/* ---------- Cascata automática (Categoria -> Subcategoria / Marca) ---------- */
+function extrairSubcategoria(p){
+  if (p.subcategoria && String(p.subcategoria).trim()) return String(p.subcategoria).trim();
+  const nome = String(p.nome || "").trim();
+  if (!nome) return "";
+  // Remove prefixos genéricos comuns antes da marca
+  const limpo = nome
+    .replace(/^(cerveja|chopp|refrigerante|refri|água|agua|suco|energético|energetico|whisky|vodka|gin|cachaça|cachaca|vinho|licor|tequila|rum|combo|kit|pack|fardo|caixa|cx|gelo|carvão|carvao|salgadinho|biscoito|cigarro|essência|essencia|carvão|seda)\s+/i, "")
+    .trim();
+  const palavras = limpo.split(/\s+/);
+  if (!palavras.length) return "";
+  // Mantém marcas compostas conhecidas (ex: Coca-Cola, Red Bull, Jack Daniel's, Johnnie Walker, Stella Artois, Eisenbahn, Água Mineral)
+  const p1 = palavras[0];
+  const p2 = palavras[1] || "";
+  const par = (p1 + " " + p2).toLowerCase();
+  const compostas = ["coca cola","coca-cola","red bull","jack daniel","johnnie walker","stella artois","corona extra","spaten","petra","bohemia","amstel","heineken","budweiser","brahma","skol","antarctica","original","império","imperio","itaipava","kaiser","bavaria","crystal","schin","subzero","devassa","becks","beck's","hoegaarden","patagonia","colorado","goose island","smirnoff","absolut","tanqueray","beefeater","ballantine","chivas","old parr","white horse","black label","red label","51","velho barreiro","ypioca","ypióca","campari","aperol","montilla","bacardi","jose cuervo","fanta","sprite","kuat","guaraná","guarana","pepsi","schweppes","h2oh","monster","tnt","gatorade","del valle"];
+  for (const m of compostas){
+    if (par.startsWith(m)) return palavras.slice(0, m.includes(" ") ? 2 : 1).join(" ").replace(/[,.-]+$/, "");
+  }
+  const marca = p1.replace(/[,.-]+$/, "");
+  return marca.length >= 2 ? (marca.charAt(0).toUpperCase() + marca.slice(1)) : "";
+}
+
+function categoriasDisponiveis(){
+  const extras = [];
+  const vistas = new Set(CATEGORIAS_BASE.map(c => c.toLowerCase()));
+  produtos.forEach(p => {
+    const c = String(p.categoria || "").trim();
+    if (c && !vistas.has(c.toLowerCase())){
+      vistas.add(c.toLowerCase());
+      extras.push(c);
+    }
+  });
+  const baseComItens = CATEGORIAS_BASE.filter(c => !produtos.length || produtos.some(p => p.categoria === c));
+  const temOfertas = produtos.some(p => p.destaque || p.selo);
+  return ["Todos", ...(temOfertas ? ["🔥 Ofertas"] : []), ...baseComItens, ...extras];
+}
+
+function subcategoriasDaCategoria(cat){
+  if (!cat || cat === "Todos" || cat === "🔥 Ofertas") return [];
+  const mapa = new Map();
+  produtos.filter(p => p.categoria === cat).forEach(p => {
+    const sub = extrairSubcategoria(p);
+    if (!sub) return;
+    const chave = sub.toLowerCase();
+    if (!mapa.has(chave)) mapa.set(chave, { nome: sub, qtd: 0 });
+    mapa.get(chave).qtd++;
+  });
+  // Só exibe nível 2 se houver pelo menos 2 subcategorias/marcas diferentes na categoria
+  const lista = [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  return lista.length >= 2 ? lista : [];
+}
 
 const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
 const localTxt = LOJA.endereco + (LOJA.horario ? " · " + LOJA.horario : "");
@@ -235,12 +301,45 @@ function aplicarConfigEntrega(){
 const pagamento = () => document.querySelector('input[name="pag"]:checked').value;
 
 /* ---------- Render ---------- */
+function selecionarCategoria(cat, sub = "Todas"){
+  catAtual = cat;
+  const subs = subcategoriasDaCategoria(catAtual);
+  if (sub !== "Todas" && subs.some(s => s.nome.toLowerCase() === sub.toLowerCase())) {
+    subAtual = sub;
+  } else {
+    subAtual = "Todas";
+  }
+  renderCats();
+  renderGrid();
+}
+
 function renderCats(){
-  $("cats").innerHTML = CATEGORIAS.map(c =>
+  const cats = categoriasDisponiveis();
+  if (!cats.includes(catAtual)) { catAtual = "Todos"; subAtual = "Todas"; }
+  $("cats").innerHTML = cats.map(c =>
     `<button class="chip ${c===catAtual?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+
+  const subs = subcategoriasDaCategoria(catAtual);
+  const subBar = $("subcats");
+  if (subs.length){
+    subBar.classList.remove("hidden");
+    subBar.innerHTML = `<button class="chip ${subAtual==="Todas"?"on":""}" data-sub="Todas">Todas (${produtos.filter(p=>p.categoria===catAtual).length})</button>` +
+      subs.map(s => `<button class="chip ${s.nome.toLowerCase()===subAtual.toLowerCase()?"on":""}" data-sub="${esc(s.nome)}">${esc(s.nome)} (${s.qtd})</button>`).join("");
+  } else {
+    subBar.classList.add("hidden");
+    subBar.innerHTML = "";
+  }
+
   const ic = {"Todos":"🛍️","🔥 Ofertas":"🔥", ...EMOJI};
-  $("drLista").innerHTML = CATEGORIAS.map(c =>
-    `<button class="dr-item ${c===catAtual?"on":""}" data-cat="${esc(c)}"><span class="ic">${ic[c]||"🍻"}</span><span class="nm">${c==="Todos"?"Todos os produtos":esc(c.replace("🔥 ",""))}</span><span class="ch">›</span></button>`).join("");
+  $("drLista").innerHTML = cats.map(c => {
+    const ativo = c === catAtual;
+    const cSubs = ativo ? subcategoriasDaCategoria(c) : [];
+    const subHtml = cSubs.length ? `<div class="dr-sub">` +
+      `<button class="dr-sub-item ${subAtual==="Todas"?"on":""}" data-cat="${esc(c)}" data-sub="Todas"><span>Todas de ${esc(c)}</span><span>›</span></button>` +
+      cSubs.map(s => `<button class="dr-sub-item ${s.nome.toLowerCase()===subAtual.toLowerCase()?"on":""}" data-cat="${esc(c)}" data-sub="${esc(s.nome)}"><span>${esc(s.nome)} (${s.qtd})</span><span>›</span></button>`).join("") +
+      `</div>` : "";
+    return `<button class="dr-item ${ativo?"on":""}" data-cat="${esc(c)}"><span class="ic">${ic[c]||"🍻"}</span><span class="nm">${c==="Todos"?"Todos os produtos":esc(c.replace("🔥 ",""))}</span><span class="ch">${ativo && cSubs.length ? "⌄" : "›"}</span></button>${subHtml}`;
+  }).join("");
 }
 function abrirDrawer(){ $("drawer").classList.add("open"); $("overlay").classList.remove("hidden"); $("drawer").setAttribute("aria-hidden","false"); }
 function fecharDrawer(){ $("drawer").classList.remove("open"); $("overlay").classList.add("hidden"); $("drawer").setAttribute("aria-hidden","true"); }
@@ -248,8 +347,20 @@ $("abrirMenu").onclick = abrirDrawer;
 $("fecharMenu").onclick = fecharDrawer;
 $("overlay").onclick = fecharDrawer;
 $("drLista").addEventListener("click", e => {
+  const s = e.target.closest("[data-sub]");
+  if (s){
+    selecionarCategoria(s.dataset.cat, s.dataset.sub);
+    fecharDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    return;
+  }
   const b = e.target.closest("[data-cat]"); if (!b) return;
-  catAtual = b.dataset.cat; renderCats(); renderGrid(); fecharDrawer(); window.scrollTo({ top: 0, behavior: "smooth" });
+  const temSubs = subcategoriasDaCategoria(b.dataset.cat).length > 0;
+  selecionarCategoria(b.dataset.cat, "Todas");
+  if (!temSubs){
+    fecharDrawer();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
 });
 $("topoCarrinho").onclick = () => $("sheet").classList.remove("hidden");
 $("drEnd").textContent = LOJA.endereco;
@@ -259,9 +370,14 @@ $("ljInfo").textContent = "🕒 " + (LOJA.horario || "") + "  ·  📍 Retirada:
 
 function renderGrid(){
   const t = termo.trim().toLowerCase();
-  const lista = produtos.filter(p =>
-    (catAtual === "Todos" || (catAtual === "🔥 Ofertas" ? (p.destaque || p.selo) : p.categoria === catAtual)) &&
-    (!t || (p.nome||"").toLowerCase().includes(t)));
+  const lista = produtos.filter(p => {
+    const okCat = catAtual === "Todos" || (catAtual === "🔥 Ofertas" ? (p.destaque || p.selo) : p.categoria === catAtual);
+    if (!okCat) return false;
+    if (subAtual !== "Todas" && catAtual !== "Todos" && catAtual !== "🔥 Ofertas"){
+      if (extrairSubcategoria(p).toLowerCase() !== subAtual.toLowerCase()) return false;
+    }
+    return !t || (p.nome||"").toLowerCase().includes(t);
+  });
   $("vazio").classList.toggle("hidden", lista.length > 0);
   $("grid").innerHTML = lista.map(p => {
     const esg = p.estoque <= 0;
@@ -326,7 +442,11 @@ function renderTudo(){ renderGrid(); renderCarrinho(); }
 /* ---------- Eventos ---------- */
 $("cats").addEventListener("click", e => {
   const b = e.target.closest("[data-cat]"); if (!b) return;
-  catAtual = b.dataset.cat; renderCats(); renderGrid();
+  selecionarCategoria(b.dataset.cat, "Todas");
+});
+$("subcats").addEventListener("click", e => {
+  const b = e.target.closest("[data-sub]"); if (!b) return;
+  selecionarCategoria(catAtual, b.dataset.sub);
 });
 $("busca").addEventListener("input", e => { termo = e.target.value; renderGrid(); });
 document.addEventListener("click", e => {
@@ -471,8 +591,7 @@ function montarMensagem(p){
   else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}
 (enviar o comprovante aqui)`);
   else L.push("💳 Cartão na entrega/balcão");
-  return L.join("
-");
+  return L.join("\n");
 }
 
 /* ---------- Lembrar dados do cliente + repetir último pedido ---------- */
@@ -524,11 +643,12 @@ aplicarConfigEntrega();
 onSnapshot(collection(db, "produtos"), snap => {
   produtos = snap.docs.map(d => {
     const x = d.data();
-    return { id: d.id, nome: x.nome || "Sem nome", categoria: x.categoria || "", imagemUrl: x.imagemUrl || "",
+    return { id: d.id, nome: x.nome || "Sem nome", categoria: x.categoria || "", subcategoria: x.subcategoria || "", imagemUrl: x.imagemUrl || "",
       estoque: Number(x.estoque) || 0, precoVarejo: Number(x.precoVarejo) || 0,
       qtdAtacado: Number(x.qtdAtacado) || 0, precoAtacado: Number(x.precoAtacado) || 0,
       destaque: !!x.destaque, selo: x.selo || "" };
   }).sort((a, b) => (Number(b.destaque) - Number(a.destaque)) || a.nome.localeCompare(b.nome, "pt-BR"));
+  renderCats();
   renderTudo();
   atualizarRepetir();
 }, err => {
