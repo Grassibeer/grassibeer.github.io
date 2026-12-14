@@ -139,8 +139,8 @@ const LOJA = {
   endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",
   mapsUrl: "",
   horario: "Todos os dias, das 9h30 às 23h30",
-  entregaAtiva: false,              // padrão caso ainda não tenha sido salvo no painel
-  taxaEntrega: 5.00,                // padrão caso ainda não tenha sido salvo no painel
+  entregaAtiva: false,
+  taxaEntrega: 5.00,
   qtdRapidaPadrao: 12
 };
 const APPCHECK_SITE_KEY = "";
@@ -180,15 +180,33 @@ $("sucMapa").href = mapaUrl;
 $("lojaNome").textContent = LOJA.nome;
 $("pixChave").textContent = LOJA.pixChave;
 
-/* ---------- Regras de preço ---------- */
+/* ---------- Regras de preço (Varejo, Atacado e Pack 24) ---------- */
+function pack24Ativo(p, qtd){
+  return !!p.pack24 && qtd >= 24;
+}
 function atacadoAtivo(p, qtd){
   return p.qtdAtacado > 0 && p.precoAtacado > 0 && qtd >= p.qtdAtacado;
 }
-function precoUnit(p, qtd){ return atacadoAtivo(p, qtd) ? p.precoAtacado : p.precoVarejo; }
 function linhaCalc(p, qtd){
-  const unit = precoUnit(p, qtd);
-  const economia = atacadoAtivo(p, qtd) ? (p.precoVarejo - p.precoAtacado) * qtd : 0;
-  return { unit, subtotal: unit * qtd, economia, atacado: atacadoAtivo(p, qtd) };
+  const p24 = pack24Ativo(p, qtd);
+  const at = atacadoAtivo(p, qtd);
+  let unit = p.precoVarejo;
+  let label = "";
+  if (p24 && p.precoPack24 > 0){
+    unit = p.precoPack24;
+    label = "pack 24";
+  } else if (at){
+    unit = p.precoAtacado;
+    label = p24 ? "pack 24 / atacado" : "preço de atacado";
+  }
+  const desconto = unit < p.precoVarejo;
+  return {
+    unit,
+    subtotal: unit * qtd,
+    economia: desconto ? (p.precoVarejo - unit) * qtd : 0,
+    atacado: desconto,
+    label
+  };
 }
 
 /* ---------- Carrinho ---------- */
@@ -267,11 +285,14 @@ function renderGrid(){
     const esg = p.estoque <= 0;
     const q = carrinho[p.id] || 0;
     const rapido = p.qtdAtacado > 1 ? p.qtdAtacado : LOJA.qtdRapidaPadrao;
+    const temBtn24 = p.pack24 && rapido !== 24;
     const img = p.imagemUrl
       ? `<img src="${esc(p.imagemUrl)}" alt="" loading="lazy" onerror="this.remove()">`
       : (EMOJI[p.categoria] || "🍻");
     const atac = (p.qtdAtacado > 0 && p.precoAtacado > 0)
       ? `<div class="atac">A partir de ${p.qtdAtacado} un: ${brl(p.precoAtacado)}</div>` : "";
+    const p24Linha = p.pack24
+      ? `<div class="atac" style="color:var(--acc)">📦 Pack 24 un.${p.precoPack24 > 0 ? `: ${brl(p.precoPack24)} un.` : ""}</div>` : "";
     return `<article class="card ${esg?"off":""}">
       ${esg ? '<span class="badge-off">Esgotado</span>' : (p.selo ? `<span class="badge-selo">${esc(p.selo)}</span>` : "")}
       <div class="thumb">${img}</div>
@@ -280,11 +301,13 @@ function renderGrid(){
         <div class="est">${esg ? "Sem estoque" : p.estoque + " un. disponíveis"}</div>
         <div class="preco">${brl(p.precoVarejo)} un.</div>
         ${atac}
-        <div class="ctrl">
+        ${p24Linha}
+        <div class="ctrl" style="flex-wrap:wrap">
           ${q>0
             ? `<div class="step"><button class="btn sm" data-add="${p.id}" data-n="-1">−</button><span class="qtd">${q}</span><button class="btn sm" data-add="${p.id}" data-n="1">+</button></div>`
             : `<button class="btn sm pri add" data-add="${p.id}" data-n="1" ${esg?"disabled":""}>Adicionar</button>`}
           <button class="btn sm pri" data-add="${p.id}" data-n="${rapido}" ${esg?"disabled":""}>+${rapido}</button>
+          ${temBtn24 ? `<button class="btn sm" style="border-color:var(--acc);color:var(--acc);font-weight:800" data-add="${p.id}" data-n="24" ${esg?"disabled":""}>📦 +24</button>` : ""}
         </div>
       </div></article>`;
   }).join("");
@@ -303,7 +326,7 @@ function renderCarrinho(){
     const p = produtos.find(x => x.id === id), q = carrinho[id], l = linhaCalc(p, q);
     return `<div class="linha">
       <div class="n"><b>${esc(p.nome)}</b>
-        <small>${q} × ${brl(l.unit)} ${l.atacado ? '<span class="tag-atac">· preço de atacado</span>' : ""}</small></div>
+        <small>${q} × ${brl(l.unit)} ${l.atacado ? `<span class="tag-atac">· ${esc(l.label)}</span>` : ""}</small></div>
       <div style="text-align:right"><b>${brl(l.subtotal)}</b>
         <div class="ctrl" style="justify-content:flex-end;margin-top:4px">
           <button class="btn sm" data-add="${id}" data-n="-1">−</button>
@@ -313,7 +336,7 @@ function renderCarrinho(){
   }).join("") : '<div class="vazio">Carrinho vazio</div>';
 
   $("ecoBox").classList.toggle("hidden", t.economia <= 0);
-  $("ecoBox").textContent = `🎉 Você está economizando ${brl(t.economia)} com o preço de atacado!`;
+  $("ecoBox").textContent = `🎉 Você está economizando ${brl(t.economia)} no atacado / pack!`;
 
   $("resumo").innerHTML =
     `<div class="tot"><span>Subtotal</span><span>${brl(t.subtotal)}</span></div>` +
@@ -464,7 +487,7 @@ function montarMensagem(p){
   p.itens.forEach(i => L.push(`• ${i.qtd}x ${i.nome} (${brl(i.precoUnit)}${i.atacado ? " atacado" : ""}) = ${brl(i.subtotal)}`));
   L.push("", `Subtotal: ${brl(p.subtotal)}`);
   if (p.taxaEntrega) L.push(`Taxa de entrega: ${brl(p.taxaEntrega)}`);
-  if (p.economia > 0) L.push(`Economia no atacado: ${brl(p.economia)}`);
+  if (p.economia > 0) L.push(`Economia aplicada: ${brl(p.economia)}`);
   L.push(`*TOTAL: ${brl(p.total)}*`, "");
   if (p.pagamento === "Dinheiro")
     L.push(p.trocoPara !== null ? `💵 Dinheiro — troco para ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : "💵 Dinheiro — sem troco");
@@ -527,6 +550,7 @@ onSnapshot(collection(db, "produtos"), snap => {
     return { id: d.id, nome: x.nome || "Sem nome", categoria: x.categoria || "", imagemUrl: x.imagemUrl || "",
       estoque: Number(x.estoque) || 0, precoVarejo: Number(x.precoVarejo) || 0,
       qtdAtacado: Number(x.qtdAtacado) || 0, precoAtacado: Number(x.precoAtacado) || 0,
+      pack24: !!x.pack24, precoPack24: Number(x.precoPack24) || 0,
       destaque: !!x.destaque, selo: x.selo || "" };
   }).sort((a, b) => (Number(b.destaque) - Number(a.destaque)) || a.nome.localeCompare(b.nome, "pt-BR"));
   renderTudo();

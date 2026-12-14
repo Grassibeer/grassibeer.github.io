@@ -15,12 +15,12 @@ body{padding-bottom:88px!important}
 .tb-titulo{font-weight:800;font-size:1.15rem;line-height:1.15}
 .tb-sub{font-size:.7rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-sair{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 12px;font-size:.85rem;cursor:pointer}
-.bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
-.bn-item{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--mut);padding:7px 2px 5px;border-radius:12px;font-size:.68rem;font-weight:700;cursor:pointer}
-.bn-item .ic{font-size:1.35rem;filter:grayscale(1);opacity:.65}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.bn-item{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--mut);padding:7px 2px 5px;border-radius:12px;font-size:.64rem;font-weight:700;cursor:pointer}
+.bn-item .ic{font-size:1.25rem;filter:grayscale(1);opacity:.65}
 .bn-item.on{color:var(--acc)}
 .bn-item.on .ic{filter:none;opacity:1}
-.bn-item.on::before{content:"";position:absolute;top:-7px;width:30px;height:3px;border-radius:3px;background:var(--acc)}
+.bn-item.on::before{content:"";position:absolute;top:-7px;width:26px;height:3px;border-radius:3px;background:var(--acc)}
 .badge{position:absolute;top:1px;left:calc(50% + 6px);background:var(--err);color:#fff;border-radius:999px;font-size:.68rem;font-weight:800;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
 .acord{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:0 14px}
 .acord>summary{padding:14px 0;font-weight:800;cursor:pointer;list-style:none}
@@ -38,6 +38,9 @@ body{padding-bottom:88px!important}
 .scan-qtd{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
 .scan-qtd .btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
 .scan-qtd input{width:76px;padding:6px 8px;text-align:center;font-weight:700}
+.caixa-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.fiado-card{background:var(--panel);border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:10px}
+.fiado-card.pago{border-left-color:var(--ok);opacity:.75}
 </style>
 </head>
 <body style="padding-bottom:30px">
@@ -68,8 +71,9 @@ body{padding-bottom:88px!important}
   <nav class="bnav">
     <button class="bn-item on" data-tab="pedidos" data-title="Pedidos"><span class="ic">📋</span><span>Pedidos</span><span id="badgeNovos" class="badge hidden">0</span></button>
     <button class="bn-item" data-tab="pdv" data-title="Venda balcão"><span class="ic">🧾</span><span>Balcão</span></button>
+    <button class="bn-item" data-tab="fiado" data-title="Contas a receber"><span class="ic">📒</span><span>Receber</span><span id="badgeFiado" class="badge hidden" style="background:#f59e0b;color:#111">0</span></button>
     <button class="bn-item" data-tab="produtos" data-title="Produtos e estoque"><span class="ic">📦</span><span>Produtos</span></button>
-    <button class="bn-item" data-tab="relatorios" data-title="Relatórios"><span class="ic">📊</span><span>Relatórios</span></button>
+    <button class="bn-item" data-tab="relatorios" data-title="Caixa e Relatórios"><span class="ic">💰</span><span>Caixa</span></button>
     <button class="bn-item hidden" id="tabEquipe" data-tab="equipe" data-title="Equipe"><span class="ic">👥</span><span>Equipe</span></button>
   </nav>
 
@@ -110,17 +114,63 @@ body{padding-bottom:88px!important}
         <h3>🧾 Venda atual</h3>
         <div id="pdvCarrinho"></div>
         <div id="pdvTotais"></div>
-        <label>Cliente (opcional)</label>
-        <input id="pdvCliente" placeholder="Nome ou loja">
+        <label>Cliente / Estabelecimento *</label>
+        <input id="pdvCliente" placeholder="Nome ou loja (obrigatório p/ Fiado)">
         <label>Pagamento</label>
-        <select id="pdvPag"><option>Dinheiro</option><option>Pix</option><option>Cartão</option></select>
+        <select id="pdvPag">
+          <option value="Dinheiro">Dinheiro</option>
+          <option value="Pix">Pix</option>
+          <option value="Cartão">Cartão</option>
+          <option value="Fiado">📒 A prazo / Fiado (Contas a receber)</option>
+        </select>
         <div id="pdvBoxRec">
           <label>Valor recebido (R$)</label>
           <input id="pdvRec" type="number" min="0" step="0.01" inputmode="decimal">
           <div id="pdvTroco" style="font-weight:800;margin-top:6px"></div>
         </div>
+        <div id="pdvBoxFiado" class="hidden">
+          <label>Vencimento / Previsão de acerto (opcional)</label>
+          <input id="pdvVenc" type="date">
+          <label>Observação / Telefone (opcional)</label>
+          <input id="pdvObs" placeholder="Ex: Paga toda segunda / (19) 99999-9999">
+        </div>
         <button class="btn ok block" id="pdvFinalizar" style="margin-top:12px">Registrar venda</button>
       </div>
+    </div>
+
+    <!-- ================= CONTAS A RECEBER (FIADO) ================= -->
+    <div id="aba-fiado" class="hidden">
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><small>Total em aberto</small><b id="fiadoTotalAberto" style="color:#f59e0b">R$ 0,00</b></div>
+        <div class="kpi"><small>Contas pendentes</small><b id="fiadoQtdAberto">0</b></div>
+      </div>
+
+      <details class="acord">
+        <summary>➕ Lançar conta avulsa a receber</summary>
+        <form id="formFiadoAvulso">
+          <label>Cliente / Loja *</label>
+          <input id="faCliente" required placeholder="Ex: Bar do Zé">
+          <label>Telefone WhatsApp (opcional)</label>
+          <input id="faTel" type="tel" placeholder="(19) 99999-9999">
+          <label>Valor (R$) *</label>
+          <input id="faValor" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+          <label>Vencimento (opcional)</label>
+          <input id="faVenc" type="date">
+          <label>Descrição / Itens *</label>
+          <input id="faDesc" required placeholder="Ex: 5 cx Brahma 600ml + 2 gelos">
+          <button class="btn pri block" style="margin-top:12px">Salvar conta a receber</button>
+        </form>
+      </details>
+
+      <div class="filtros">
+        <input id="fiadoBusca" type="search" placeholder="🔎 Filtrar cliente ou loja...">
+        <select id="fiadoFiltro">
+          <option value="pendente">Em aberto (Pendentes)</option>
+          <option value="pago">Recebidas (Quitadas)</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+      <div id="listaFiado"></div>
     </div>
 
     <!-- ================= PRODUTOS ================= -->
@@ -175,8 +225,17 @@ body{padding-bottom:88px!important}
           <div><label>Estoque (unidades)</label><input id="pEst" type="number" min="0" step="1" required value="0"></div>
           <div><label>Avisar para repor quando chegar a (0 = não avisar)</label><input id="pMin" type="number" min="0" step="1" value="0"></div>
           <div><label>Preço varejo (R$)</label><input id="pVar" type="number" min="0" step="0.01" required></div>
-          <div><label>Qtd mínima atacado</label><input id="pQtdAt" type="number" min="0" step="1" value="12"></div>
+          <div><label>Qtd mínima atacado (Pack 1)</label><input id="pQtdAt" type="number" min="0" step="1" value="12"></div>
           <div><label>Preço atacado (R$)</label><input id="pPrAt" type="number" min="0" step="0.01"></div>
+          <div class="full" style="background:var(--panel2);padding:10px;border-radius:10px;border:1px solid var(--line)">
+            <label class="sw" style="margin:0;color:var(--txt);font-weight:700">
+              <input type="checkbox" id="pPack24"> 📦 Oferecer botão de Pack com 24 un. na loja e no balcão
+            </label>
+            <div id="boxPrecoPack24" class="hidden" style="margin-top:8px">
+              <label>Preço unitário no Pack 24 (R$) — deixe vazio para usar o preço de atacado</label>
+              <input id="pPrPack24" type="number" min="0" step="0.01" placeholder="Opcional (ex: 3.20)">
+            </div>
+          </div>
           <div><label>Selo na loja</label>
             <select id="pSelo"><option value="">Nenhum</option><option>Promoção</option><option>Mais vendido</option><option>Novo</option></select></div>
           <div><label class="sw" style="margin-top:34px"><input type="checkbox" id="pDestaque"> Destaque (aparece primeiro)</label></div>
@@ -192,8 +251,53 @@ body{padding-bottom:88px!important}
       <div id="listaProdutos"></div>
     </div>
 
-    <!-- ================= RELATÓRIOS ================= -->
+    <!-- ================= CAIXA E RELATÓRIOS ================= -->
     <div id="aba-relatorios" class="hidden">
+      <!-- FECHAMENTO DE CAIXA DO DIA -->
+      <div class="caixa-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0">💵 Fechamento de Caixa (Hoje)</h3>
+          <span id="cxStatusBadge" class="st novo">Aberto</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:10px">
+          <div>
+            <label>Fundo de troco inicial (R$)</label>
+            <input id="cxFundo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Sangrias / Retiradas (R$)</label>
+            <input id="cxSangria" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Suprimentos / Reforço (R$)</label>
+            <input id="cxSuprimento" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Dinheiro contado na gaveta (R$)</label>
+            <input id="cxContado" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div class="full">
+            <label>Observações do fechamento (opcional)</label>
+            <input id="cxObs" placeholder="Ex: Sangria para pagamento de gelo / entrega">
+          </div>
+        </div>
+
+        <div id="cxResumo" style="background:var(--panel2);padding:12px;border-radius:10px;border:1px solid var(--line);margin-bottom:10px"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn pri" id="cxSalvar" style="flex:1">🔒 Fechar / Salvar Caixa de Hoje</button>
+          <button class="btn" id="cxImprimir">🖨 Imprimir Fechamento</button>
+        </div>
+      </div>
+
+      <details class="acord">
+        <summary>📜 Histórico de Caixas Fechados</summary>
+        <div id="cxHistorico"></div>
+      </details>
+
+      <!-- RELATÓRIOS DE VENDAS -->
+      <h3 style="margin:16px 0 8px">📊 Relatório de Vendas</h3>
       <div class="filtros">
         <select id="rPeriodo">
           <option value="hoje">Hoje</option>
@@ -210,7 +314,7 @@ body{padding-bottom:88px!important}
         <button class="btn sm" id="rCsv">⬇️ Exportar pedidos (planilha CSV)</button>
         <button class="btn sm" id="rBackup">💾 Backup completo (JSON)</button>
       </div>
-      <p class="mut" style="font-size:.8rem">O backup baixa todos os produtos, pedidos e configurações. Guarde o arquivo no Drive ou no e-mail de vez em quando.</p>
+      <p class="mut" style="font-size:.8rem">O backup baixa todos os produtos, pedidos, contas a receber e fechamentos de caixa.</p>
     </div>
 
     <!-- ================= EQUIPE (só login mestre) ================= -->
@@ -301,13 +405,15 @@ const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const dataHora = ts => ts && ts.toDate ? ts.toDate().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "--";
 const hojeInicio = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const addDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
 const dataInput = v => new Date(v + "T00:00:00");
+const fmtDataBR = iso => iso ? iso.split("-").reverse().join("/") : "";
 
-let pedidos = [], pedidosHist = null, produtos = [];
-let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null;
-let primeiraCarga = true, ehMaster = false;
-let impressaoAtiva = false; // controlado em tempo real pelo config/loja
+let pedidos = [], pedidosHist = null, produtos = [], contasReceber = [], caixasHist = [];
+let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null, unsubFiado = null, unsubCaixas = null;
+let primeiraCarga = true, ehMaster = false, userEmailAtual = "";
+let impressaoAtiva = false;
 
 /* ---------- Som de alerta (Web Audio API, sem arquivo) ---------- */
 let audioCtx = null;
@@ -358,9 +464,10 @@ $("formLogin").addEventListener("submit", async e => {
 $("sair").onclick = () => signOut(auth);
 
 function limparTudo(){
-  [unsubPedidos, unsubProdutos, unsubEquipe, unsubConfig].forEach(u => u && u());
-  unsubPedidos = unsubProdutos = unsubEquipe = unsubConfig = null;
-  pedidos = []; pedidosHist = null; produtos = []; primeiraCarga = true; ehMaster = false;
+  [unsubPedidos, unsubProdutos, unsubEquipe, unsubConfig, unsubFiado, unsubCaixas].forEach(u => u && u());
+  unsubPedidos = unsubProdutos = unsubEquipe = unsubConfig = unsubFiado = unsubCaixas = null;
+  pedidos = []; pedidosHist = null; produtos = []; contasReceber = []; caixasHist = [];
+  primeiraCarga = true; ehMaster = false; userEmailAtual = "";
 }
 onAuthStateChanged(auth, async user => {
   if (!user){
@@ -382,6 +489,7 @@ onAuthStateChanged(auth, async user => {
     }
   }
   ehMaster = master;
+  userEmailAtual = email;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
   $("acordProd").classList.toggle("hidden", !master);
@@ -396,6 +504,7 @@ function abrirAba(nome){
   document.querySelectorAll('[id^="aba-"]').forEach(x => x.classList.toggle("hidden", x.id !== "aba-" + nome));
   const b = document.querySelector('[data-tab="' + nome + '"]');
   if (b) $("tituloAba").textContent = b.dataset.title;
+  if (nome === "relatorios") renderFechamentoCaixa();
   window.scrollTo({ top: 0 });
 }
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
@@ -503,6 +612,7 @@ function iniciarListeners(){
     if (novoSemImpressao) beep();
     primeiraCarga = false;
     renderPedidos();
+    renderFechamentoCaixa();
   }, err => { console.error(err); $("listaPedidos").innerHTML = `<div class="msg-err">Erro ao carregar pedidos: ${esc(err.message)}</div>`; });
 
   unsubProdutos = onSnapshot(collection(db, "produtos"), snap => {
@@ -520,6 +630,33 @@ function iniciarListeners(){
     $("cfgImpressao").checked = !!c.impressaoAtiva;
     aplicarEstadoImpressao(!!c.impressaoAtiva);
   }, () => {});
+
+  unsubFiado = onSnapshot(collection(db, "contas_receber"), snap => {
+    contasReceber = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.criadoEm?.seconds || 0) - (a.criadoEm?.seconds || 0));
+    renderFiado();
+    renderFechamentoCaixa();
+  }, err => console.error("Fiado:", err));
+
+  unsubCaixas = onSnapshot(collection(db, "fechamentos_caixa"), snap => {
+    caixasHist = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    const hojeDoc = caixasHist.find(x => x.id === hojeISO());
+    if (hojeDoc){
+      $("cxStatusBadge").textContent = "Fechado hoje";
+      $("cxStatusBadge").className = "st entregue";
+      if (document.activeElement !== $("cxFundo")) $("cxFundo").value = hojeDoc.fundoTroco ?? "";
+      if (document.activeElement !== $("cxSangria")) $("cxSangria").value = hojeDoc.sangrias ?? "";
+      if (document.activeElement !== $("cxSuprimento")) $("cxSuprimento").value = hojeDoc.suprimentos ?? "";
+      if (document.activeElement !== $("cxContado")) $("cxContado").value = hojeDoc.dinheiroContado ?? "";
+      if (document.activeElement !== $("cxObs")) $("cxObs").value = hojeDoc.obs ?? "";
+    } else {
+      $("cxStatusBadge").textContent = "Aberto";
+      $("cxStatusBadge").className = "st novo";
+    }
+    renderFechamentoCaixa();
+    renderHistoricoCaixas();
+  }, err => console.error("Caixas:", err));
 
   if (ehMaster){
     unsubEquipe = onSnapshot(collection(db, "equipe"), snap => renderEquipe(snap.docs.map(d => d.data())), err => console.error(err));
@@ -678,11 +815,29 @@ async function cancelarPedido(id){
   } catch (err) { alert("Erro ao cancelar: " + err.message); }
 }
 
-/* ---------- Regras de preço (mesmas da loja) ---------- */
+/* ---------- Regras de preço (Varejo, Atacado e Pack 24) ---------- */
+const pack24Ativo = (p, q) => !!p.pack24 && q >= 24;
 const atacadoAtivo = (p, q) => Number(p.qtdAtacado) > 0 && Number(p.precoAtacado) > 0 && q >= Number(p.qtdAtacado);
 function linhaCalc(p, q){
-  const at = atacadoAtivo(p, q), unit = at ? Number(p.precoAtacado) : Number(p.precoVarejo);
-  return { unit, subtotal: unit * q, economia: at ? (Number(p.precoVarejo) - Number(p.precoAtacado)) * q : 0, atacado: at };
+  const p24 = pack24Ativo(p, q);
+  const at = atacadoAtivo(p, q);
+  let unit = Number(p.precoVarejo);
+  let label = "";
+  if (p24 && Number(p.precoPack24) > 0){
+    unit = Number(p.precoPack24);
+    label = "pack 24";
+  } else if (at){
+    unit = Number(p.precoAtacado);
+    label = p24 ? "pack 24 / atacado" : "atacado";
+  }
+  const desconto = unit < Number(p.precoVarejo);
+  return {
+    unit,
+    subtotal: unit * q,
+    economia: desconto ? (Number(p.precoVarejo) - unit) * q : 0,
+    atacado: desconto,
+    label
+  };
 }
 
 /* ---------- Venda balcão (PDV) ---------- */
@@ -714,18 +869,21 @@ function renderPdv(){
   const lista = produtos.filter(p => !t || String(p.nome).toLowerCase().includes(t)).slice(0, 40);
   $("pdvLista").innerHTML = lista.map(p => {
     const est = Number(p.estoque) || 0, rap = Number(p.qtdAtacado) > 1 ? Number(p.qtdAtacado) : 12;
+    const btn24 = (p.pack24 && rap !== 24) ? `<button class="btn sm pri" data-pdvadd="${p.id}" data-n="24" ${est<=0?"disabled":""}>+24</button>` : "";
+    const txtP24 = (p.pack24 && Number(p.precoPack24) > 0) ? ` · 24+ = ${brl(p.precoPack24)}` : "";
     return `<div class="prod-row">
       <div class="nm"><b>${esc(p.nome)}</b>
-        <small>${est} un. · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}</small></div>
+        <small>${est} un. · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}${txtP24}</small></div>
       <button class="btn sm pri" data-pdvadd="${p.id}" data-n="1" ${est<=0?"disabled":""}>+1</button>
-      <button class="btn sm pri" data-pdvadd="${p.id}" data-n="${rap}" ${est<=0?"disabled":""}>+${rap}</button></div>`;
+      <button class="btn sm pri" data-pdvadd="${p.id}" data-n="${rap}" ${est<=0?"disabled":""}>+${rap}</button>
+      ${btn24}</div>`;
   }).join("") || '<div class="vazio">Nenhum produto.</div>';
 
   const ids = Object.keys(pdvCart);
   $("pdvCarrinho").innerHTML = ids.length ? ids.map(id => {
     const p = produtos.find(x => x.id === id), q = pdvCart[id], l = linhaCalc(p, q);
     return `<div class="linha"><div class="n"><b>${esc(p.nome)}</b>
-      <small>${q} × ${brl(l.unit)} ${l.atacado ? '<span class="tag-atac">· atacado</span>' : ""}</small></div>
+      <small>${q} × ${brl(l.unit)} ${l.atacado ? `<span class="tag-atac">· ${esc(l.label)}</span>` : ""}</small></div>
       <div style="text-align:right"><b>${brl(l.subtotal)}</b>
         <div class="ctrl" style="justify-content:flex-end;margin-top:4px">
           <button class="btn sm" data-pdvadd="${id}" data-n="-1">−</button>
@@ -734,9 +892,12 @@ function renderPdv(){
   }).join("") : '<div class="mut">Nenhum item na venda.</div>';
   const { total, eco } = pdvTotal();
   $("pdvTotais").innerHTML = `<div class="tot g"><span>Total</span><span>${brl(total)}</span></div>` +
-    (eco > 0 ? `<div class="mut">Economia de atacado: ${brl(eco)}</div>` : "");
-  const din = $("pdvPag").value === "Dinheiro";
+    (eco > 0 ? `<div class="mut">Economia aplicada: ${brl(eco)}</div>` : "");
+  const pag = $("pdvPag").value;
+  const din = pag === "Dinheiro";
+  const fiado = pag === "Fiado";
   $("pdvBoxRec").classList.toggle("hidden", !din);
+  $("pdvBoxFiado").classList.toggle("hidden", !fiado);
   const rec = Number($("pdvRec").value) || 0;
   $("pdvTroco").textContent = din && rec > 0 ? (rec >= total ? `Troco: ${brl(rec - total)}` : `Faltam ${brl(total - rec)}`) : "";
   $("pdvFinalizar").disabled = ids.length === 0;
@@ -753,7 +914,13 @@ $("aba-pdv").addEventListener("click", e => {
 $("pdvFinalizar").onclick = async () => {
   const ids = Object.keys(pdvCart); if (!ids.length) return;
   const pag = $("pdvPag").value, rec = Number($("pdvRec").value) || 0;
-  const nomeCli = $("pdvCliente").value.trim() || "Cliente balcão";
+  const cliDigitado = $("pdvCliente").value.trim();
+  if (pag === "Fiado" && cliDigitado.length < 2){
+    return alert("Para venda no Fiado / A prazo, informe o nome do cliente ou estabelecimento.");
+  }
+  const nomeCli = cliDigitado || "Cliente balcão";
+  const venc = $("pdvVenc").value || "";
+  const obs = $("pdvObs").value.trim();
   const qtds = { ...pdvCart };
   const btn = $("pdvFinalizar"); btn.disabled = true;
   try {
@@ -772,19 +939,190 @@ $("pdvFinalizar").onclick = async () => {
       });
       if (pag === "Dinheiro" && rec > 0 && rec < subtotal) throw new Error("O valor recebido é menor que o total.");
       snaps.forEach((s, i) => tx.update(s.ref, { estoque: (Number(s.data().estoque) || 0) - qtds[ids[i]] }));
+      
       tx.set(doc(collection(db, "pedidos")), {
-        numero, cliente: { loja: "Venda balcão", nome: nomeCli, whatsapp: "" },
+        numero, cliente: { loja: pag === "Fiado" ? nomeCli : "Venda balcão", nome: nomeCli, whatsapp: "" },
         modalidade: "Retirada", endereco: null, itens, subtotal, taxaEntrega: 0, total: subtotal, economia,
         pagamento: pag, trocoPara: (pag === "Dinheiro" && rec > 0) ? rec : null,
         trocoValor: (pag === "Dinheiro" && rec > 0) ? Math.round((rec - subtotal) * 100) / 100 : null,
         status: "entregue", impresso: true, origem: "balcao", dataHora: serverTimestamp()
       });
+
+      if (pag === "Fiado"){
+        tx.set(doc(collection(db, "contas_receber")), {
+          pedidoNumero: numero,
+          cliente: nomeCli,
+          telefone: obs.replace(/\D/g, "").length >= 10 ? obs : "",
+          obs,
+          vencimento: venc,
+          valorTotal: subtotal,
+          valorPago: 0,
+          descricao: itens.map(i => `${i.qtd}x ${i.nome}`).join(", "),
+          status: "pendente",
+          dataISO: hojeISO(),
+          criadoEm: serverTimestamp()
+        });
+      }
     });
-    pdvCart = {}; $("pdvCliente").value = ""; $("pdvRec").value = "";
-    renderPdv(); alert("Venda #" + numero + " registrada e estoque atualizado.");
+    pdvCart = {}; $("pdvCliente").value = ""; $("pdvRec").value = ""; $("pdvVenc").value = ""; $("pdvObs").value = "";
+    renderPdv();
+    alert(pag === "Fiado"
+      ? `Venda #${numero} lançada em Contas a Receber (${nomeCli})!`
+      : `Venda #${numero} registrada e estoque atualizado.`);
   } catch (err) { alert("Erro: " + err.message); }
   finally { btn.disabled = Object.keys(pdvCart).length === 0; }
 };
+
+/* ---------- Contas a Receber (Fiado) ---------- */
+function renderFiado(){
+  const pendentes = contasReceber.filter(c => c.status !== "pago");
+  const totalAberto = pendentes.reduce((s, c) => s + Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0)), 0);
+  $("fiadoTotalAberto").textContent = brl(totalAberto);
+  $("fiadoQtdAberto").textContent = pendentes.length;
+  $("badgeFiado").textContent = pendentes.length;
+  $("badgeFiado").classList.toggle("hidden", pendentes.length === 0);
+
+  const busca = $("fiadoBusca").value.trim().toLowerCase();
+  const filtro = $("fiadoFiltro").value;
+  const hoje = hojeISO();
+
+  const lista = contasReceber.filter(c => {
+    if (filtro === "pendente" && c.status === "pago") return false;
+    if (filtro === "pago" && c.status !== "pago") return false;
+    if (!busca) return true;
+    return [c.cliente, c.descricao, c.obs, c.pedidoNumero].join(" ").toLowerCase().includes(busca);
+  });
+
+  if (!lista.length){
+    $("listaFiado").innerHTML = '<div class="vazio">Nenhuma conta encontrada neste filtro.</div>';
+    return;
+  }
+
+  $("listaFiado").innerHTML = lista.map(c => {
+    const pago = c.status === "pago";
+    const total = Number(c.valorTotal) || 0;
+    const jaPago = Number(c.valorPago) || 0;
+    const restante = Math.max(0, total - jaPago);
+    const atrasado = !pago && c.vencimento && c.vencimento < hoje;
+    return `<div class="fiado-card ${pago ? "pago" : ""}">
+      <div class="top" style="margin-bottom:4px">
+        <b>📒 ${esc(c.cliente)} ${c.pedidoNumero ? `<span class="mut" style="font-weight:400">(#${esc(c.pedidoNumero)})</span>` : ""}</b>
+        <span class="st ${pago ? "entregue" : (atrasado ? "cancelado" : "novo")}">${pago ? "Quitado" : (atrasado ? "Vencido" : "Em aberto")}</span>
+      </div>
+      <div class="mut" style="font-size:.85rem;margin-bottom:6px">${esc(c.descricao || "Lançamento avulso")}</div>
+      ${c.obs ? `<div class="mut" style="font-size:.8rem;margin-bottom:4px">📝 ${esc(c.obs)}</div>` : ""}
+      <div style="font-size:.9rem">
+        Total: <b>${brl(total)}</b>
+        ${jaPago > 0 && !pago ? ` · Pago: <span style="color:var(--ok)">${brl(jaPago)}</span> · Resta: <b style="color:#f59e0b">${brl(restante)}</b>` : ""}
+        ${c.vencimento ? ` · Venc.: <b>${fmtDataBR(c.vencimento)}</b>` : ""}
+      </div>
+      <div class="acoes" style="margin-top:10px">
+        ${!pago ? `<button class="btn ok sm" data-fquitar="${c.id}">✔ Quitar (${brl(restante)})</button>
+                   <button class="btn sm" data-fabater="${c.id}">💵 Abater valor</button>` : ""}
+        <button class="btn sm" data-fzap="${c.id}">📲 Cobrar / Comprovante</button>
+        ${ehMaster ? `<button class="btn sm err" data-fdel="${c.id}">🗑</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+$("fiadoBusca").addEventListener("input", renderFiado);
+$("fiadoFiltro").addEventListener("change", renderFiado);
+
+$("formFiadoAvulso").addEventListener("submit", async e => {
+  e.preventDefault();
+  const cliente = $("faCliente").value.trim();
+  const tel = $("faTel").value.trim();
+  const valor = Number($("faValor").value) || 0;
+  const venc = $("faVenc").value || "";
+  const desc = $("faDesc").value.trim();
+  if (!cliente || valor <= 0) return;
+  try {
+    await addDoc(collection(db, "contas_receber"), {
+      pedidoNumero: "",
+      cliente,
+      telefone: tel,
+      obs: tel,
+      vencimento: venc,
+      valorTotal: valor,
+      valorPago: 0,
+      descricao: desc,
+      status: "pendente",
+      dataISO: hojeISO(),
+      criadoEm: serverTimestamp()
+    });
+    $("formFiadoAvulso").reset();
+    toast("✅ Conta a receber lançada!");
+  } catch (err) { alert("Erro ao lançar conta: " + err.message); }
+});
+
+$("listaFiado").addEventListener("click", async e => {
+  const qBtn = e.target.closest("[data-fquitar]");
+  if (qBtn){
+    const c = contasReceber.find(x => x.id === qBtn.dataset.fquitar); if (!c) return;
+    const restante = Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0));
+    if (!confirm(`Confirmar recebimento de ${brl(restante)} de "${c.cliente}"?`)) return;
+    const forma = prompt("Recebido em qual forma? (Dinheiro, Pix ou Cartão)", "Pix") || "Pix";
+    try {
+      await updateDoc(doc(db, "contas_receber", c.id), {
+        valorPago: Number(c.valorTotal) || 0,
+        status: "pago",
+        quitadoEm: serverTimestamp(),
+        quitadoDataISO: hojeISO(),
+        quitadoForma: forma.trim()
+      });
+      toast("✅ Conta quitada!");
+    } catch (err) { alert("Erro: " + err.message); }
+    return;
+  }
+
+  const abBtn = e.target.closest("[data-fabater]");
+  if (abBtn){
+    const c = contasReceber.find(x => x.id === abBtn.dataset.fabater); if (!c) return;
+    const total = Number(c.valorTotal) || 0, jaPago = Number(c.valorPago) || 0, restante = Math.max(0, total - jaPago);
+    const vStr = prompt(`Valor a abater de "${c.cliente}" (Resta ${brl(restante)}):`);
+    if (!vStr) return;
+    const val = Number(vStr.replace(",", "."));
+    if (isNaN(val) || val <= 0 || val > restante) return alert("Informe um valor válido até " + brl(restante));
+    const forma = prompt("Recebido em qual forma? (Dinheiro, Pix ou Cartão)", "Dinheiro") || "Dinheiro";
+    const novoPago = Math.round((jaPago + val) * 100) / 100;
+    const quitou = novoPago >= total;
+    try {
+      await updateDoc(doc(db, "contas_receber", c.id), {
+        valorPago: novoPago,
+        status: quitou ? "pago" : "pendente",
+        ultimoAbateValor: val,
+        ultimoAbateDataISO: hojeISO(),
+        ultimoAbateForma: forma.trim(),
+        ...(quitou ? { quitadoEm: serverTimestamp(), quitadoDataISO: hojeISO(), quitadoForma: forma.trim() } : {})
+      });
+      toast(quitou ? "✅ Conta quitada!" : `✅ Abatido ${brl(val)}!`);
+    } catch (err) { alert("Erro: " + err.message); }
+    return;
+  }
+
+  const zBtn = e.target.closest("[data-fzap]");
+  if (zBtn){
+    const c = contasReceber.find(x => x.id === zBtn.dataset.fzap); if (!c) return;
+    const restante = Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0));
+    const msg = c.status === "pago"
+      ? `Olá, *${c.cliente}*! Confirmamos o pagamento de *${brl(c.valorTotal)}* referente a: ${c.descricao}. Obrigado! — *${NOME_LOJA}*`
+      : `Olá, *${c.cliente}*! Passando para lembrar do saldo em aberto de *${brl(restante)}* na *${NOME_LOJA}*.
+📋 *Itens:* ${c.descricao}${c.vencimento ? `
+📅 *Vencimento:* ${fmtDataBR(c.vencimento)}` : ""}`;
+    const dig = String(c.telefone || c.obs || "").replace(/\D/g, "");
+    const url = dig.length >= 10
+      ? `https://wa.me/${foneZap(dig)}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+    return;
+  }
+
+  const dBtn = e.target.closest("[data-fdel]");
+  if (dBtn){
+    const c = contasReceber.find(x => x.id === dBtn.dataset.fdel);
+    if (confirm(`Excluir lançamento de "${c?.cliente}"?`)) await deleteDoc(doc(db, "contas_receber", dBtn.dataset.fdel));
+  }
+});
 
 /* ---------- Alerta de estoque mínimo ---------- */
 let abaixoAntes = null;
@@ -809,6 +1147,8 @@ $("alertaEstoque").addEventListener("click", e => {
 });
 
 /* ---------- Aba Produtos ---------- */
+$("pPack24").addEventListener("change", () => $("boxPrecoPack24").classList.toggle("hidden", !$("pPack24").checked));
+
 function renderProdutos(){
   const f = $("filtroProd").value.trim().toLowerCase();
   const lista = produtos.filter(p => !f || String(p.nome).toLowerCase().includes(f));
@@ -816,9 +1156,10 @@ function renderProdutos(){
   $("listaProdutos").innerHTML = lista.map(p => {
     const e = Number(p.estoque) || 0, min = Number(p.estoqueMinimo) || 0;
     const cls = e <= 0 ? "est-zero" : ((min > 0 && e <= min) ? "est-baixo" : "est-ok");
+    const p24Info = p.pack24 ? ` · 📦 Pack 24${Number(p.precoPack24) > 0 ? ` (${brl(p.precoPack24)})` : ""}` : "";
     return `<div class="prod-row">
       <div class="nm"><b>${esc(p.nome)}</b>${p.destaque ? " ⭐" : ""}${p.selo ? ` <span class="st">${esc(p.selo)}</span>` : ""}
-        <small>${esc(p.categoria)} · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · atacado ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}</small></div>
+        <small>${esc(p.categoria)} · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · atacado ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}${p24Info}</small></div>
       <span class="${cls}">${e} un.${min > 0 ? ` <small class="mut">(mín ${min})</small>` : ""}</span>
       <button class="btn sm" data-inc="${p.id}" data-n="12">+12</button>
       <button class="btn sm" data-inc="${p.id}" data-n="24">+24</button>
@@ -850,17 +1191,22 @@ function editar(id){
   $("pId").value = id; $("pNome").value = p.nome || ""; $("pCod").value = p.codigoBarras || ""; $("pCat").value = p.categoria || "Cervejas";
   $("pEst").value = p.estoque ?? 0; $("pMin").value = p.estoqueMinimo ?? 0; $("pVar").value = p.precoVarejo ?? "";
   $("pQtdAt").value = p.qtdAtacado ?? 0; $("pPrAt").value = p.precoAtacado ?? ""; $("pImg").value = p.imagemUrl || "";
+  $("pPack24").checked = !!p.pack24;
+  $("pPrPack24").value = p.precoPack24 || "";
+  $("boxPrecoPack24").classList.toggle("hidden", !p.pack24);
   $("pSelo").value = p.selo || ""; $("pDestaque").checked = !!p.destaque;
   $("tituloForm").textContent = "✏️ Editar produto"; $("acordProd").open = true; $("cancelarEdicao").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
 function limparForm(){
   $("formProd").reset(); $("pId").value = "";
+  $("boxPrecoPack24").classList.add("hidden");
   $("tituloForm").textContent = "➕ Cadastrar produto"; $("acordProd").open = false; $("cancelarEdicao").classList.add("hidden");
 }
 $("cancelarEdicao").onclick = limparForm;
 $("formProd").addEventListener("submit", async e => {
   e.preventDefault();
+  const pack24 = $("pPack24").checked;
   const dados = {
     nome: $("pNome").value.trim(), categoria: $("pCat").value,
     codigoBarras: $("pCod").value.replace(/\D/g, ""),
@@ -869,6 +1215,8 @@ $("formProd").addEventListener("submit", async e => {
     precoVarejo: Number($("pVar").value) || 0,
     qtdAtacado: parseInt($("pQtdAt").value, 10) || 0,
     precoAtacado: Number($("pPrAt").value) || 0,
+    pack24,
+    precoPack24: pack24 ? (Number($("pPrPack24").value) || 0) : 0,
     selo: $("pSelo").value, destaque: $("pDestaque").checked,
     imagemUrl: $("pImg").value.trim()
   };
@@ -884,6 +1232,145 @@ $("formProd").addEventListener("submit", async e => {
     limparForm();
   } catch (err) { alert("Erro ao salvar: " + err.message); }
 });
+
+/* ---------- Fechamento de Caixa ---------- */
+function calcularDadosCaixaHoje(){
+  const validos = pedidos.filter(p => p.status !== "cancelado");
+  let vDinheiro = 0, vPix = 0, vCartao = 0, vFiado = 0;
+  validos.forEach(p => {
+    const val = Number(p.total) || 0;
+    if (p.pagamento === "Dinheiro") vDinheiro += val;
+    else if (p.pagamento === "Pix") vPix += val;
+    else if (p.pagamento === "Cartão") vCartao += val;
+    else if (p.pagamento === "Fiado") vFiado += val;
+  });
+
+  // Recebimentos de fiado feitos hoje
+  const hoje = hojeISO();
+  let recFiadoDin = 0, recFiadoOutros = 0;
+  contasReceber.forEach(c => {
+    if (c.quitadoDataISO === hoje && c.status === "pago"){
+      const val = Number(c.valorTotal) || 0;
+      if ((c.quitadoForma || "").toLowerCase().includes("dinheiro")) recFiadoDin += val;
+      else recFiadoOutros += val;
+    } else if (c.ultimoAbateDataISO === hoje && c.status !== "pago"){
+      const val = Number(c.ultimoAbateValor) || 0;
+      if ((c.ultimoAbateForma || "").toLowerCase().includes("dinheiro")) recFiadoDin += val;
+      else recFiadoOutros += val;
+    }
+  });
+
+  const fundo = Number($("cxFundo").value) || 0;
+  const sangrias = Number($("cxSangria").value) || 0;
+  const suprimentos = Number($("cxSuprimento").value) || 0;
+  const contado = Number($("cxContado").value) || 0;
+  const esperadoGaveta = Math.round((fundo + vDinheiro + recFiadoDin + suprimentos - sangrias) * 100) / 100;
+  const diferenca = Math.round((contado - esperadoGaveta) * 100) / 100;
+  const totalVendas = Math.round((vDinheiro + vPix + vCartao + vFiado) * 100) / 100;
+
+  return {
+    qtdPedidos: validos.length,
+    vDinheiro, vPix, vCartao, vFiado,
+    recFiadoDin, recFiadoOutros,
+    fundo, sangrias, suprimentos, contado,
+    esperadoGaveta, diferenca, totalVendas
+  };
+}
+
+function renderFechamentoCaixa(){
+  const d = calcularDadosCaixaHoje();
+  const corDif = d.diferenca === 0 ? "var(--ok)" : (d.diferenca > 0 ? "#38bdf8" : "var(--err)");
+  const txtDif = d.diferenca === 0 ? "Bateu exato" : (d.diferenca > 0 ? `Sobra de ${brl(d.diferenca)}` : `Falta de ${brl(Math.abs(d.diferenca))}`);
+  $("cxResumo").innerHTML = `
+    <div class="linha"><span>💵 Vendas em Dinheiro</span><b>${brl(d.vDinheiro)}</b></div>
+    <div class="linha"><span>💠 Vendas em Pix</span><b>${brl(d.vPix)}</b></div>
+    <div class="linha"><span>💳 Vendas em Cartão</span><b>${brl(d.vCartao)}</b></div>
+    <div class="linha"><span>📒 Vendas no Fiado (A prazo)</span><b>${brl(d.vFiado)}</b></div>
+    ${(d.recFiadoDin + d.recFiadoOutros) > 0 ? `<div class="linha"><span>📥 Fiados recebidos hoje</span><b>${brl(d.recFiadoDin + d.recFiadoOutros)}</b></div>` : ""}
+    <div class="tot" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span>Faturamento Total (${d.qtdPedidos} ped.)</span><b>${brl(d.totalVendas)}</b></div>
+    <div class="tot g" style="margin-top:6px"><span>💰 Esperado na gaveta (Dinheiro)</span><span>${brl(d.esperadoGaveta)}</span></div>
+    ${$("cxContado").value !== "" ? `<div class="linha" style="margin-top:4px"><span>Diferença de caixa</span><b style="color:${corDif}">${txtDif}</b></div>` : ""}
+  `;
+}
+["cxFundo", "cxSangria", "cxSuprimento", "cxContado"].forEach(id => $(id).addEventListener("input", renderFechamentoCaixa));
+
+$("cxSalvar").onclick = async () => {
+  const d = calcularDadosCaixaHoje();
+  const dataId = hojeISO();
+  if (!confirm(`Confirmar fechamento de caixa do dia ${fmtDataBR(dataId)}?
+Esperado na gaveta: ${brl(d.esperadoGaveta)}`)) return;
+  try {
+    await setDoc(doc(db, "fechamentos_caixa", dataId), {
+      data: dataId,
+      fundoTroco: d.fundo,
+      sangrias: d.sangrias,
+      suprimentos: d.suprimentos,
+      dinheiroContado: d.contado,
+      esperadoGaveta: d.esperadoGaveta,
+      diferenca: d.diferenca,
+      vendasDinheiro: d.vDinheiro,
+      vendasPix: d.vPix,
+      vendasCartao: d.vCartao,
+      vendasFiado: d.vFiado,
+      totalVendas: d.totalVendas,
+      qtdPedidos: d.qtdPedidos,
+      obs: $("cxObs").value.trim(),
+      fechadoPor: userEmailAtual,
+      fechadoEm: serverTimestamp()
+    });
+    toast("✅ Caixa fechado e salvo com sucesso!");
+  } catch (err) { alert("Erro ao salvar fechamento: " + err.message); }
+};
+
+$("cxImprimir").onclick = async () => {
+  const d = calcularDadosCaixaHoje();
+  const agora = new Date();
+  $("area-impressao").innerHTML = `
+    <div class="loja">${esc(NOME_LOJA)}</div>
+    <div class="via">*** FECHAMENTO DE CAIXA ***</div>
+    <div class="c sm">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
+    <div class="c sm">Operador: ${esc(userEmailAtual)}</div>
+    <div class="sep"></div>
+    <div class="row sm"><span>Pedidos válidos</span><span>${d.qtdPedidos}</span></div>
+    <div class="row sm"><span>Vendas Dinheiro</span><span>${brl(d.vDinheiro)}</span></div>
+    <div class="row sm"><span>Vendas Pix</span><span>${brl(d.vPix)}</span></div>
+    <div class="row sm"><span>Vendas Cartão</span><span>${brl(d.vCartao)}</span></div>
+    <div class="row sm"><span>Vendas Fiado</span><span>${brl(d.vFiado)}</span></div>
+    <div class="row lg"><span>FATURAMENTO</span><span>${brl(d.totalVendas)}</span></div>
+    <div class="sep"></div>
+    <div class="row sm"><span>(+) Fundo de troco</span><span>${brl(d.fundo)}</span></div>
+    <div class="row sm"><span>(+) Vendas Dinheiro</span><span>${brl(d.vDinheiro)}</span></div>
+    ${d.recFiadoDin > 0 ? `<div class="row sm"><span>(+) Fiado rec. Dinheiro</span><span>${brl(d.recFiadoDin)}</span></div>` : ""}
+    ${d.suprimentos > 0 ? `<div class="row sm"><span>(+) Suprimentos</span><span>${brl(d.suprimentos)}</span></div>` : ""}
+    ${d.sangrias > 0 ? `<div class="row sm"><span>(-) Sangrias</span><span>${brl(d.sangrias)}</span></div>` : ""}
+    <div class="row lg"><span>ESPERADO GAVETA</span><span>${brl(d.esperadoGaveta)}</span></div>
+    <div class="row sm"><span>Contado gaveta</span><span>${brl(d.contado)}</span></div>
+    <div class="row lg"><span>DIFERENÇA</span><span>${brl(d.diferenca)}</span></div>
+    ${$("cxObs").value.trim() ? `<div class="sep"></div><div class="sm">Obs: ${esc($("cxObs").value.trim())}</div>` : ""}
+    <div class="sep"></div>
+    <div class="c sm">Assinatura: ____________________</div>
+  `;
+  await new Promise(r => setTimeout(r, 200));
+  window.print();
+};
+
+function renderHistoricoCaixas(){
+  if (!caixasHist.length){
+    $("cxHistorico").innerHTML = '<div class="mut">Nenhum fechamento salvo ainda.</div>';
+    return;
+  }
+  $("cxHistorico").innerHTML = caixasHist.slice(0, 30).map(c => {
+    const dif = Number(c.diferenca) || 0;
+    const cor = dif === 0 ? "var(--ok)" : (dif > 0 ? "#38bdf8" : "var(--err)");
+    return `<div class="linha" style="align-items:flex-start">
+      <div>
+        <b>📅 ${fmtDataBR(c.data || c.id)}</b> · <small class="mut">${c.qtdPedidos || 0} ped. · por ${esc(c.fechadoPor || "—")}</small>
+        <div class="mut" style="font-size:.8rem">Gaveta esp.: ${brl(c.esperadoGaveta)} · Contado: ${brl(c.dinheiroContado)} · Dif.: <b style="color:${cor}">${brl(dif)}</b></div>
+      </div>
+      <b>${brl(c.totalVendas)}</b>
+    </div>`;
+  }).join("");
+}
 
 /* ---------- Relatórios, CSV e backup ---------- */
 let relPedidos = [];
@@ -961,10 +1448,10 @@ function conv(v){
   return v;
 }
 $("rBackup").onclick = async () => {
-  if (!confirm("Gerar backup completo? Isso lê todos os produtos e pedidos.")) return;
+  if (!confirm("Gerar backup completo? Isso lê produtos, pedidos, contas a receber e caixas.")) return;
   try {
-    const out = { geradoEm: new Date().toISOString(), produtos: [], pedidos: [], config: [] };
-    for (const nome of ["produtos", "pedidos", "config"]){
+    const out = { geradoEm: new Date().toISOString(), produtos: [], pedidos: [], contas_receber: [], fechamentos_caixa: [], config: [] };
+    for (const nome of ["produtos", "pedidos", "contas_receber", "fechamentos_caixa", "config"]){
       const s = await getDocs(collection(db, nome));
       out[nome] = s.docs.map(d => ({ id: d.id, ...conv(d.data()) }));
     }
@@ -1039,7 +1526,6 @@ function toast(msg){
   document.body.appendChild(t); setTimeout(() => t.remove(), 4200);
 }
 
-/* Seletor de quantidade no modal do scanner */
 function setScanQtd(q){
   const val = Math.max(1, parseInt(q, 10) || 1);
   $("scanQtdVal").value = val;
