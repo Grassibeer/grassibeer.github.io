@@ -36,10 +36,12 @@
       <div id="itensCarrinho"></div>
       <div id="ecoBox" class="eco hidden"></div>
 
-      <label>Seu nome</label>
-      <input id="nome" autocomplete="name" placeholder="Nome completo">
-      <label>Seu WhatsApp (com DDD)</label>
-      <input id="whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999">
+      <label>Nome da loja / estabelecimento *</label>
+      <input id="loja" autocomplete="organization" placeholder="Ex: Bar do João">
+      <label>Quem vai retirar o pedido *</label>
+      <input id="nome" autocomplete="name" placeholder="Nome de quem vem buscar">
+      <label>Telefone para contato (com DDD) *</label>
+      <input id="whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(19) 99999-9999">
 
       <div id="avisoRetirada" class="eco hidden" style="color:var(--txt);border-color:var(--line);background:var(--panel2);text-align:left">
         🏪 <b>Retirada no balcão</b> (no momento não fazemos entrega)
@@ -127,8 +129,8 @@ import { getFirestore, collection, doc, onSnapshot, runTransaction, serverTimest
 const app = initializeApp(firebaseConfig);
 const db  = getFirestore(app);
 
-const CATEGORIAS = ["Todos","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos"];
-const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁"};
+const CATEGORIAS = ["Todos","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
+const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁","Mercearia":"🛒","Tabacaria":"🚬","Gerais":"📦"};
 
 const $ = id => document.getElementById(id);
 const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -309,6 +311,7 @@ function mostrarErro(m){ const e = $("erro"); e.textContent = m; e.classList.rem
 /* ---------- Finalizar pedido ---------- */
 $("finalizar").onclick = async () => {
   $("erro").classList.add("hidden");
+  const loja = $("loja").value.trim();
   const nome = $("nome").value.trim();
   const whats = $("whats").value.replace(/\D/g, "");
   const modal = modalidade(), pag = pagamento();
@@ -316,8 +319,9 @@ $("finalizar").onclick = async () => {
   const trocoPara = pag === "Dinheiro" && $("troco").value ? Number($("troco").value) : null;
 
   if (Object.keys(carrinho).length === 0) return mostrarErro("Seu carrinho está vazio.");
-  if (nome.length < 2) return mostrarErro("Informe seu nome.");
-  if (whats.length < 10) return mostrarErro("Informe seu WhatsApp com DDD.");
+  if (loja.length < 2) return mostrarErro("Informe o nome da loja.");
+  if (nome.length < 2) return mostrarErro("Informe quem vai retirar o pedido.");
+  if (whats.length < 10) return mostrarErro("Informe um telefone para contato com DDD.");
   if (modal === "Entrega" && endereco.length < 8) return mostrarErro("Informe o endereço de entrega.");
 
   const btn = $("finalizar"); btn.disabled = true; btn.textContent = "Enviando pedido...";
@@ -348,7 +352,7 @@ $("finalizar").onclick = async () => {
       snaps.forEach((s, i) => tx.update(s.ref, { estoque: (s.data().estoque || 0) - qtds[ids[i]] }));
       const doc_ = {
         numero,
-        cliente: { nome, whatsapp: whats },
+        cliente: { loja, nome, whatsapp: whats },
         modalidade: modal,
         endereco: modal === "Entrega" ? endereco : null,
         itens, subtotal, taxaEntrega: taxa, total, economia,
@@ -387,8 +391,9 @@ $("novoPedido").onclick = () => {
 function montarMensagem(p){
   const L = [];
   L.push(`*NOVO PEDIDO #${p.numero}* — ${LOJA.nome}`);
-  L.push(`👤 ${p.cliente.nome}`);
-  L.push(`📱 ${p.cliente.whatsapp}`);
+  L.push(`🏬 *Loja:* ${p.cliente.loja}`);
+  L.push(`👤 *Quem retira:* ${p.cliente.nome}`);
+  L.push(`📱 *Telefone:* ${p.cliente.whatsapp}`);
   L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*\n📍 ${LOJA.endereco}\n🗺 ${mapaUrl}`);
   L.push("", "*Itens:*");
   p.itens.forEach(i => L.push(`• ${i.qtd}x ${i.nome} (${brl(i.precoUnit)}${i.atacado ? " atacado" : ""}) = ${brl(i.subtotal)}`));

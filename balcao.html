@@ -52,6 +52,7 @@
             <select id="pCat">
               <option>Cervejas</option><option>Destilados</option><option>Refrigerantes/Águas</option>
               <option>Gelo/Carvão</option><option>Combos</option>
+              <option>Mercearia</option><option>Tabacaria</option><option>Gerais</option>
             </select></div>
           <div><label>Estoque (unidades)</label><input id="pEst" type="number" min="0" step="1" required value="0"></div>
           <div><label>Preço varejo (R$)</label><input id="pVar" type="number" min="0" step="0.01" required></div>
@@ -226,7 +227,8 @@ function cupomHTML(p){
     <div class="num">PEDIDO #${esc(p.numero)}</div>
     <div class="c sm">${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
     <div class="tipo">${entrega ? "ENTREGA" : "RETIRAR NO BALCÃO"}</div>
-    <div class="lg">${esc(p.cliente?.nome)}</div>
+    <div class="lg">${esc(p.cliente?.loja || "")}</div>
+    <div class="lg">Retira: ${esc(p.cliente?.nome)}</div>
     <div class="sm">Tel: ${esc(p.cliente?.whatsapp)}</div>
     ${entrega ? `<div class="sep"></div><div class="sm">ENDEREÇO:</div><div class="end">${esc(p.endereco)}</div>` : ""}
     <div class="sep"></div>
@@ -283,7 +285,7 @@ function renderPedidos(){
     return `<article class="ped ${esc(p.status)}">
       <div class="top"><span class="num">#${esc(p.numero)} <span class="mut" style="font-weight:400;font-size:.85rem">${hora(p.dataHora)}</span></span>
         <span><span class="st ${esc(p.status)}">${esc(lblSt)}</span> ${(p.impresso || !IMPRESSAO_ATIVA) ? "" : '<span class="nao-imp">NÃO IMPRESSO</span>'}</span></div>
-      <div><b>${esc(p.cliente?.nome)}</b> · ${esc(p.cliente?.whatsapp)} ·
+      <div><b>🏬 ${esc(p.cliente?.loja || "—")}</b> · retira: <b>${esc(p.cliente?.nome)}</b> · ${esc(p.cliente?.whatsapp)} ·
         <b>${p.modalidade === "Entrega" ? "🛵 Entrega" : "🏪 Retirada"}</b></div>
       ${p.modalidade === "Entrega" ? `<div class="mut">📍 ${esc(p.endereco)}</div>` : ""}
       <ul>${(p.itens||[]).map(i => `<li>${esc(i.qtd)}x ${esc(i.nome)}</li>`).join("")}</ul>
