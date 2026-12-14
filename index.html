@@ -95,20 +95,31 @@
 
       <label>Pagamento</label>
       <div class="opcoes">
-        <label><input type="radio" name="pag" value="Pix" checked><span>💠 Pix</span></label>
+        <label><input type="radio" name="pag" value="Pix" checked><span>💠 Pix agora</span></label>
         <label><input type="radio" name="pag" value="Cartão"><span>💳 Cartão</span></label>
         <label><input type="radio" name="pag" value="Dinheiro"><span>💵 Dinheiro</span></label>
+        <label><input type="radio" name="pag" value="Pagar na hora"><span id="lblPagNaHora">🤝 Pagar na retirada</span></label>
       </div>
       <div id="boxPix" class="pixbox">
-        <div class="mut" style="font-size:.8rem">Chave Pix:</div>
-        <div><b id="pixChave"></b></div>
-        <button class="btn sm" id="copiarPix" style="margin-top:8px" type="button">Copiar chave</button>
+        <div class="mut" style="font-size:.8rem">Chave Pix (<span id="pixTipoLbl">Celular</span>):</div>
+        <div style="margin-bottom:8px"><b id="pixChave"></b></div>
+        <div id="pixQrWrap" style="background:#fff;padding:10px;border-radius:12px;display:inline-block;margin:4px auto 8px;border:1px solid var(--line)">
+          <img id="pixQrImg" alt="QR Code Pix" width="180" height="180" style="display:block;width:180px;height:180px;object-fit:contain">
+        </div>
+        <div id="pixQrFallback" class="mut hidden" style="font-size:.78rem;margin-bottom:6px">Use o botão abaixo para copiar o código Pix Copia e Cola.</div>
+        <div class="mut" style="font-size:.75rem;margin-bottom:4px">Pix Copia e Cola (valor exato do pedido):</div>
+        <textarea id="pixCopiaCola" readonly rows="2" style="font-size:.72rem;font-family:monospace;background:#fff;color:#111;resize:none;margin-bottom:8px"></textarea>
+        <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+          <button class="btn pri sm" id="copiarPix" type="button">📋 Copiar Pix Copia e Cola</button>
+          <button class="btn sm" id="copiarChavePix" type="button">🔑 Copiar só a chave</button>
+        </div>
       </div>
       <div id="boxCartao" class="hidden mut" style="margin-top:8px;font-size:.9rem">Cartão na entrega ou no balcão (máquina).</div>
       <div id="boxTroco" class="hidden">
         <label>Troco para quanto? (deixe vazio se não precisa)</label>
         <input id="troco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex: 100">
       </div>
+      <div id="boxNaHora" class="hidden mut" style="margin-top:8px;font-size:.9rem">Você paga diretamente no balcão ao retirar o pedido (Pix, Cartão ou Dinheiro).</div>
 
       <div style="margin-top:14px" id="resumo"></div>
       <div id="erro" class="msg-err hidden"></div>
@@ -147,7 +158,9 @@ const firebaseConfig = {
 const LOJA = {
   nome: "Grassi beer",
   whatsapp: "5519992829682",
+  pixTipo: "celular",
   pixChave: "19992829682",
+  cidade: "MOGI GUACU",
   endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",
   mapsUrl: "",
   horario: "Todos os dias, das 9h30 às 23h30",
@@ -235,6 +248,109 @@ function subcategoriasDaCategoria(cat){
   // Só exibe nível 2 se houver pelo menos 2 subcategorias/marcas diferentes na categoria
   const lista = [...mapa.values()].sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
   return lista.length >= 2 ? lista : [];
+}
+
+/* ---------- Gerador Oficial Pix EMV (BR Code + CRC16-CCITT) ---------- */
+function limparAcentos(str){
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-zA-Z0-9 .\-\/]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+function formatarChavePixEmv(tipo, chaveRaw){
+  const v = String(chaveRaw || "").trim();
+  if (!v) return "";
+  if (tipo === "cpf" || tipo === "cnpj") return v.replace(/\D/g, "");
+  if (tipo === "celular"){
+    let d = v.replace(/\D/g, "");
+    if (v.startsWith("+")) return "+" + d;
+    if (d.startsWith("55") && (d.length === 12 || d.length === 13)) return "+" + d;
+    return "+55" + d;
+  }
+  if (tipo === "email") return v.toLowerCase();
+  return v; // chave aleatória (EVP)
+}
+function emvCampo(id, valor){
+  const s = String(valor ?? "");
+  return id + String(s.length).padStart(2, "0") + s;
+}
+function crc16Ccitt(payload){
+  let crc = 0xFFFF;
+  for (let i = 0; i < payload.length; i++){
+    crc ^= payload.charCodeAt(i) << 8;
+    for (let j = 0; j < 8; j++){
+      crc = (crc & 0x8000) ? ((crc << 1) ^ 0x1021) : (crc << 1);
+      crc &= 0xFFFF;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+function gerarPayloadPix({ tipo, chave, nomeRecebedor, cidade, valor, txid = "***" }){
+  const chaveFmt = formatarChavePixEmv(tipo, chave);
+  if (!chaveFmt) return "";
+  const nome = (limparAcentos(nomeRecebedor) || "GRASSI BEER").toUpperCase().slice(0, 25);
+  const cid  = (limparAcentos(cidade) || "MOGI GUACU").toUpperCase().slice(0, 15);
+  const tx   = (limparAcentos(txid).replace(/[^a-zA-Z0-9]/g, "") || "***").slice(0, 25);
+
+  const gui = emvCampo("00", "br.gov.bcb.pix");
+  const key = emvCampo("01", chaveFmt);
+  const merchantAccount = emvCampo("26", gui + key);
+
+  let payload = "";
+  payload += emvCampo("00", "01");                  // Payload Format Indicator
+  payload += merchantAccount;                       // Merchant Account Information (GUI + Chave)
+  payload += emvCampo("52", "0000");                // Merchant Category Code
+  payload += emvCampo("53", "986");                 // Moeda BRL (986)
+  if (Number(valor) > 0){
+    payload += emvCampo("54", Number(valor).toFixed(2)); // Valor da transação
+  }
+  payload += emvCampo("58", "BR");                  // País
+  payload += emvCampo("59", nome);                  // Nome do recebedor
+  payload += emvCampo("60", cid);                   // Cidade
+  payload += emvCampo("62", emvCampo("05", tx));    // Additional Data Field (TXID)
+  payload += "6304";                                // ID + tamanho do CRC16
+  return payload + crc16Ccitt(payload);
+}
+
+let ultimoPayloadPix = "";
+function atualizarBoxPix(total){
+  const labels = { celular: "Celular", cpf: "CPF", cnpj: "CNPJ", email: "E-mail", aleatoria: "Chave Aleatória" };
+  $("pixTipoLbl").textContent = labels[LOJA.pixTipo] || "Chave";
+  $("pixChave").textContent = LOJA.pixChave || "";
+  const payload = gerarPayloadPix({
+    tipo: LOJA.pixTipo || "celular",
+    chave: LOJA.pixChave,
+    nomeRecebedor: LOJA.nome,
+    cidade: LOJA.cidade || "MOGI GUACU",
+    valor: total,
+    txid: "GRASSIBEER"
+  });
+  $("pixCopiaCola").value = payload;
+  const img = $("pixQrImg");
+  if (!payload){
+    $("pixQrWrap").classList.add("hidden");
+    return;
+  }
+  $("pixQrWrap").classList.remove("hidden");
+  if (payload !== ultimoPayloadPix){
+    ultimoPayloadPix = payload;
+    $("pixQrFallback").classList.add("hidden");
+    img.style.display = "block";
+    img.onerror = () => {
+      img.style.display = "none";
+      $("pixQrFallback").classList.remove("hidden");
+    };
+    img.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=6&data=" + encodeURIComponent(payload);
+  }
+}
+
+function aplicarContatosLoja(){
+  $("drZap").href = "https://wa.me/" + LOJA.whatsapp;
+  $("pixChave").textContent = LOJA.pixChave || "";
+  const t = totais();
+  atualizarBoxPix(t.total);
 }
 
 const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
@@ -435,6 +551,7 @@ function renderCarrinho(){
     `<div class="tot"><span>Subtotal</span><span>${brl(t.subtotal)}</span></div>` +
     (modalidade()==="Entrega" ? `<div class="tot"><span>Taxa de entrega</span><span>${brl(LOJA.taxaEntrega)}</span></div>` : "") +
     `<div class="tot g"><span>Total</span><span>${brl(t.total)}</span></div>`;
+  atualizarBoxPix(t.total);
   $("finalizar").disabled = ids.length === 0;
 }
 function renderTudo(){ renderGrid(); renderCarrinho(); }
@@ -460,23 +577,32 @@ $("fechar").onclick = () => $("sheet").classList.add("hidden");
 $("sheet").addEventListener("click", e => { if (e.target.id === "sheet") $("sheet").classList.add("hidden"); });
 
 function atualizarForm(){
-  $("boxEndereco").classList.toggle("hidden", modalidade() !== "Entrega");
+  const ent = modalidade() === "Entrega";
+  $("boxEndereco").classList.toggle("hidden", !ent);
+  $("lblPagNaHora").textContent = ent ? "🤝 Pagar na entrega" : "🤝 Pagar na retirada";
+  $("boxNaHora").textContent = ent
+    ? "Você paga diretamente ao entregador no momento da entrega (Pix, Cartão ou Dinheiro)."
+    : "Você paga diretamente no balcão ao retirar o pedido (Pix, Cartão ou Dinheiro).";
   const p = pagamento();
   $("boxPix").classList.toggle("hidden", p !== "Pix");
   $("boxCartao").classList.toggle("hidden", p !== "Cartão");
   $("boxTroco").classList.toggle("hidden", p !== "Dinheiro");
+  $("boxNaHora").classList.toggle("hidden", p !== "Pagar na hora");
   renderCarrinho();
 }
 document.querySelectorAll('input[name="modal"],input[name="pag"]').forEach(i => i.addEventListener("change", atualizarForm));
 
-$("copiarPix").onclick = async () => {
-  try { await navigator.clipboard.writeText(LOJA.pixChave); }
+async function copiarTexto(txt, msgOk){
+  if (!txt) return;
+  try { await navigator.clipboard.writeText(txt); }
   catch {
-    const t = document.createElement("textarea"); t.value = LOJA.pixChave;
+    const t = document.createElement("textarea"); t.value = txt;
     document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
   }
-  toast("Chave Pix copiada!");
-};
+  toast(msgOk);
+}
+$("copiarPix").onclick = () => copiarTexto($("pixCopiaCola").value || LOJA.pixChave, "Pix Copia e Cola copiado!");
+$("copiarChavePix").onclick = () => copiarTexto(LOJA.pixChave, "Chave Pix copiada!");
 
 function toast(msg){
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
@@ -490,7 +616,9 @@ $("finalizar").onclick = async () => {
   const loja = $("loja").value.trim();
   const nome = $("nome").value.trim();
   const whats = $("whats").value.replace(/\D/g, "");
-  const modal = modalidade(), pag = pagamento();
+  const modal = modalidade(), pagRaw = pagamento();
+  const pag = pagRaw === "Pagar na hora" ? "Dinheiro" : pagRaw;
+  const pagLabel = pagRaw === "Pagar na hora" ? (modal === "Entrega" ? "Pagar na entrega" : "Pagar na retirada") : pagRaw;
   const endereco = $("endereco").value.trim();
   const trocoPara = pag === "Dinheiro" && $("troco").value ? Number($("troco").value) : null;
 
@@ -540,7 +668,7 @@ $("finalizar").onclick = async () => {
       return doc_;
     });
 
-    const url = `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(montarMensagem(pedido))}`;
+    const url = `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(montarMensagem({ ...pedido, pagLabel }))}`;
     $("sucNum").textContent = "#" + numero;
     $("linkZap").href = url;
     if (modal === "Entrega"){
@@ -586,10 +714,11 @@ function montarMensagem(p){
   if (p.taxaEntrega) L.push(`Taxa de entrega: ${brl(p.taxaEntrega)}`);
   if (p.economia > 0) L.push(`Economia no atacado: ${brl(p.economia)}`);
   L.push(`*TOTAL: ${brl(p.total)}*`, "");
-  if (p.pagamento === "Dinheiro")
+  if (p.pagLabel === "Pagar na entrega" || p.pagLabel === "Pagar na retirada")
+    L.push(`🤝 *${p.pagLabel}* (no ato da ${p.modalidade === "Entrega" ? "entrega" : "retirada"})`);
+  else if (p.pagamento === "Dinheiro")
     L.push(p.trocoPara !== null ? `💵 Dinheiro — troco para ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : "💵 Dinheiro — sem troco");
-  else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}
-(enviar o comprovante aqui)`);
+  else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}\n(enviar o comprovante aqui)`);
   else L.push("💳 Cartão na entrega/balcão");
   return L.join("\n");
 }
@@ -625,6 +754,14 @@ onSnapshot(doc(db, "config", "loja"), s => {
   $("faixa").classList.toggle("hidden", !(c.ativa && c.faixa));
   if (typeof c.entregaAtiva === "boolean") LOJA.entregaAtiva = c.entregaAtiva;
   if (typeof c.taxaEntrega === "number") LOJA.taxaEntrega = c.taxaEntrega;
+  if (typeof c.pixTipo === "string" && c.pixTipo) LOJA.pixTipo = c.pixTipo;
+  if (typeof c.pixChave === "string" && c.pixChave.trim()) LOJA.pixChave = c.pixChave.trim();
+  if (typeof c.whatsapp === "string" && c.whatsapp.replace(/\D/g, "").length >= 10){
+    let w = c.whatsapp.replace(/\D/g, "");
+    if (w.length <= 11) w = "55" + w;
+    LOJA.whatsapp = w;
+  }
+  aplicarContatosLoja();
   aplicarConfigEntrega();
 }, () => {});
 

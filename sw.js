@@ -1,5 +1,5 @@
 // Service worker da loja: rede primeiro (sempre pega a versão nova), cache só como reserva offline.
-const V = "gb-v4";
+const V = "gb-v6";
 const BASE = ["./", "index.html", "style.css", "logo.jpg", "icon-192.png", "icon-512.png"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(BASE)).then(() => self.skipWaiting()));

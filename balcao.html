@@ -188,8 +188,35 @@ body{padding-bottom:88px!important}
       
       <!-- CONFIGURAÇÕES DA LOJA (SÓ MESTRE) -->
       <details class="acord" id="cardConfig">
-        <summary>⚙️ Configurações da Loja (Entrega, Impressora e Faixa)</summary>
+        <summary>⚙️ Configurações da Loja (Pix, Contato, Entrega, Impressora e Faixa)</summary>
         
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label style="margin-top:0;font-weight:700;color:var(--txt)">💠 Chave Pix da Loja (gera QR Code e Copia e Cola automático)</label>
+          <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;margin-top:6px">
+            <div>
+              <label style="margin-top:0;font-size:.78rem">Tipo da chave</label>
+              <select id="cfgPixTipo">
+                <option value="celular">Celular</option>
+                <option value="cpf">CPF</option>
+                <option value="cnpj">CNPJ</option>
+                <option value="email">E-mail</option>
+                <option value="aleatoria">Aleatória</option>
+              </select>
+            </div>
+            <div>
+              <label style="margin-top:0;font-size:.78rem">Chave Pix</label>
+              <input id="cfgPixChave" placeholder="Ex: (19) 99282-9682 ou CNPJ/CPF">
+            </div>
+          </div>
+          <p class="mut" style="font-size:.78rem;margin:6px 0 0">O QR Code e o código Copia e Cola já saem com o valor exato do pedido do cliente.</p>
+        </div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label style="margin-top:0;font-weight:700;color:var(--txt)">📱 WhatsApp de Contato / Pedidos (com DDD)</label>
+          <input id="cfgWhatsapp" type="tel" inputmode="tel" placeholder="Ex: (19) 99282-9682">
+          <p class="mut" style="font-size:.78rem;margin:6px 0 0">Número que recebe os pedidos finalizados e abre no botão "Falar no WhatsApp" da loja.</p>
+        </div>
+
         <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
           <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
             <input type="checkbox" id="cfgEntrega"> 🛵 Liberar opção de Entrega no site
@@ -565,6 +592,9 @@ function iniciarListeners(){
 
   unsubConfig = onSnapshot(doc(db, "config", "loja"), s => {
     const c = s.exists() ? s.data() : {};
+    if (document.activeElement !== $("cfgPixTipo") && c.pixTipo) $("cfgPixTipo").value = c.pixTipo;
+    if (document.activeElement !== $("cfgPixChave")) $("cfgPixChave").value = c.pixChave !== undefined ? c.pixChave : "19992829682";
+    if (document.activeElement !== $("cfgWhatsapp")) $("cfgWhatsapp").value = c.whatsapp !== undefined ? c.whatsapp : "19992829682";
     if (document.activeElement !== $("faixaTxt")) $("faixaTxt").value = c.faixa || "";
     $("faixaAtiva").checked = !!c.ativa;
     $("cfgEntrega").checked = !!c.entregaAtiva;
@@ -586,11 +616,40 @@ function iniciarListeners(){
 }
 
 /* ---------- Salvar Configurações da Loja ---------- */
+function normalizarZap(raw){
+  let d = String(raw || "").replace(/\D/g, "");
+  if (!d) return "";
+  if (d.length === 10 || d.length === 11) d = "55" + d;
+  return d;
+}
+function validarPixConfig(tipo, chave){
+  const v = String(chave || "").trim();
+  if (!v) return "Informe a chave Pix da loja.";
+  const dig = v.replace(/\D/g, "");
+  if (tipo === "cpf" && dig.length !== 11) return "CPF inválido: deve conter 11 dígitos.";
+  if (tipo === "cnpj" && dig.length !== 14) return "CNPJ inválido: deve conter 14 dígitos.";
+  if (tipo === "celular" && dig.length < 10) return "Celular Pix inválido: informe DDD + número (10 ou 11 dígitos).";
+  if (tipo === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return "E-mail Pix inválido.";
+  return null;
+}
+
 $("cfgSalvar").onclick = async () => {
+  const pixTipo = $("cfgPixTipo").value;
+  const pixChave = $("cfgPixChave").value.trim();
+  const erroPix = validarPixConfig(pixTipo, pixChave);
+  if (erroPix) return alert(erroPix);
+
+  const zapRaw = $("cfgWhatsapp").value.trim();
+  const whatsapp = normalizarZap(zapRaw);
+  if (whatsapp.length < 12) return alert("Informe um WhatsApp de contato válido com DDD (ex: 19 99282-9682).");
+
   const btn = $("cfgSalvar");
   btn.disabled = true; btn.textContent = "Salvando...";
   try {
     await setDoc(doc(db, "config", "loja"), {
+      pixTipo,
+      pixChave,
+      whatsapp,
       faixa: $("faixaTxt").value.trim(),
       ativa: $("faixaAtiva").checked,
       entregaAtiva: $("cfgEntrega").checked,
