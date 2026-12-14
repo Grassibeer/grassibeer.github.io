@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1014">
+<title>Grassi beer — Distribuidora de Bebidas</title>
+<link rel="icon" href="logo.jpg">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topo">
+  <div style="display:flex;align-items:center;gap:10px"><img src="logo.jpg" alt="Grassi beer" width="46" height="46" style="border-radius:50%;flex:0 0 auto"><h1 id="lojaNome">Grassi beer</h1></div>
+  <div class="sub">Peça pelo celular · Atacado a partir da quantidade indicada</div>
+  <input id="busca" type="search" placeholder="🔎 Buscar produto..." autocomplete="off">
+  <div class="cats" id="cats"></div>
+</header>
+
+<main class="wrap">
+  <div id="grid" class="grid"></div>
+  <div id="vazio" class="vazio hidden">Nenhum produto encontrado.</div>
+</main>
+
+<!-- Barra fixa do carrinho -->
+<div class="barra hidden" id="barra">
+  <button id="abrirCarrinho"><span id="barraQtd">0 itens</span><span id="barraTotal">R$ 0,00</span></button>
+</div>
+
+<!-- Carrinho + Checkout -->
+<div class="sheet hidden" id="sheet">
+  <div class="in">
+    <div class="head"><h2>🛒 Seu pedido</h2><button class="btn sm" id="fechar">Fechar</button></div>
+
+    <div id="viewCheckout">
+      <div id="itensCarrinho"></div>
+      <div id="ecoBox" class="eco hidden"></div>
+
+      <label>Seu nome</label>
+      <input id="nome" autocomplete="name" placeholder="Nome completo">
+      <label>Seu WhatsApp (com DDD)</label>
+      <input id="whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999">
+
+      <div id="avisoRetirada" class="eco hidden" style="color:var(--txt);border-color:var(--line);background:var(--panel2);text-align:left">
+        🏪 <b>Retirada no balcão</b> (no momento não fazemos entrega)
+        <div id="localRetirada" style="font-weight:400;margin-top:6px"></div>
+        <a id="linkMapa" class="btn sm" style="display:inline-block;margin-top:8px;text-decoration:none" target="_blank" rel="noopener">📍 Ver no mapa</a>
+      </div>
+      <label id="lblModal">Como vai receber?</label>
+      <div class="opcoes" id="opcoesModal">
+        <label><input type="radio" name="modal" value="Retirada" checked><span>🏪 Retirar no balcão</span></label>
+        <label><input type="radio" name="modal" value="Entrega"><span>🛵 Entrega</span></label>
+      </div>
+      <div id="boxEndereco" class="hidden">
+        <label>Endereço completo (rua, nº, bairro, referência)</label>
+        <textarea id="endereco" rows="3" placeholder="Rua, número, bairro, ponto de referência"></textarea>
+      </div>
+
+      <label>Pagamento</label>
+      <div class="opcoes">
+        <label><input type="radio" name="pag" value="Pix" checked><span>💠 Pix</span></label>
+        <label><input type="radio" name="pag" value="Cartão"><span>💳 Cartão</span></label>
+        <label><input type="radio" name="pag" value="Dinheiro"><span>💵 Dinheiro</span></label>
+      </div>
+      <div id="boxPix" class="pixbox">
+        <div class="mut" style="font-size:.8rem">Chave Pix:</div>
+        <div><b id="pixChave"></b></div>
+        <button class="btn sm" id="copiarPix" style="margin-top:8px" type="button">Copiar chave</button>
+      </div>
+      <div id="boxCartao" class="hidden mut" style="margin-top:8px;font-size:.9rem">Cartão na entrega ou no balcão (máquina).</div>
+      <div id="boxTroco" class="hidden">
+        <label>Troco para quanto? (deixe vazio se não precisa)</label>
+        <input id="troco" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Ex: 100">
+      </div>
+
+      <div style="margin-top:14px" id="resumo"></div>
+      <div id="erro" class="msg-err hidden"></div>
+      <button class="btn pri block" id="finalizar" style="margin-top:10px">Finalizar e enviar no WhatsApp</button>
+    </div>
+
+    <div id="viewSucesso" class="sucesso hidden">
+      <div class="ico">✅</div>
+      <h2>Pedido <span id="sucNum"></span> registrado!</h2>
+      <div class="eco" style="color:var(--txt);border-color:var(--line);background:var(--panel2);text-align:left">
+        📍 <b>Retire em:</b> <span id="sucEnd"></span>
+        <a id="sucMapa" class="btn sm" style="display:inline-block;margin-top:8px;text-decoration:none" target="_blank" rel="noopener">Ver no mapa</a>
+      </div>
+      <p class="mut">Se o WhatsApp não abriu sozinho, toque no botão abaixo e envie a mensagem para confirmar.</p>
+      <a id="linkZap" class="btn ok block" style="display:block;text-decoration:none;text-align:center" target="_blank" rel="noopener">Abrir WhatsApp</a>
+      <button class="btn block" id="novoPedido" style="margin-top:10px">Fazer novo pedido</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+/* =====================================================================
+   ▼▼▼  1) COLE AQUI AS CHAVES DO SEU FIREBASE (Configurações do projeto > Seus apps > Web)  ▼▼▼
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyA_wnL_xqFZ8ceWZi8-6P9ymv6gWhYMo0Q",
+  authDomain: "grassibeer.firebaseapp.com",
+  projectId: "grassibeer",
+  storageBucket: "grassibeer.firebasestorage.app",
+  messagingSenderId: "1003255582951",
+  appId: "1:1003255582951:web:f830ff37fbbcaf30a19242"
+};
+/* =====================================================================
+   ▼▼▼  2) CONFIGURAÇÕES DA LOJA  ▼▼▼
+   ===================================================================== */
+const LOJA = {
+  nome: "Grassi beer",
+  whatsapp: "5519992829682",        // 55 + DDD + número, só dígitos
+  pixChave: "19992829682",   // CPF/CNPJ, e-mail, telefone ou chave aleatória
+  endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",  // endereço da retirada
+  mapsUrl: "",                      // opcional: cole o link do Google Maps (Compartilhar > Copiar link). Vazio = gera busca pelo endereço
+  horario: "Todos os dias, das 9h30 às 23h30",                      // opcional, ex: "Seg a Sáb, 9h às 22h"
+  entregaAtiva: false,              // false = só RETIRADA no balcão | true = libera a opção Entrega
+  taxaEntrega: 5.00,                // R$ (usada só quando entregaAtiva = true)
+  qtdRapidaPadrao: 12               // usado no botão rápido quando o produto não tem atacado
+};
+/* ===================================================================== */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getFirestore, collection, doc, onSnapshot, runTransaction, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig);
+const db  = getFirestore(app);
+
+const CATEGORIAS = ["Todos","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos"];
+const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁"};
+
+const $ = id => document.getElementById(id);
+const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+let produtos = [];          // [{id, nome, categoria, imagemUrl, estoque, precoVarejo, qtdAtacado, precoAtacado}]
+let carrinho = {};          // { produtoId: quantidade }
+let catAtual = "Todos";
+let termo = "";
+
+const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
+const localTxt = LOJA.endereco + (LOJA.horario ? " · " + LOJA.horario : "");
+$("localRetirada").textContent = localTxt;
+$("linkMapa").href = mapaUrl;
+$("sucEnd").textContent = localTxt;
+$("sucMapa").href = mapaUrl;
+$("lojaNome").textContent = LOJA.nome;
+$("pixChave").textContent = LOJA.pixChave;
+
+/* ---------- Regras de preço (usadas na tela E dentro da transação) ---------- */
+function atacadoAtivo(p, qtd){
+  return p.qtdAtacado > 0 && p.precoAtacado > 0 && qtd >= p.qtdAtacado;
+}
+function precoUnit(p, qtd){ return atacadoAtivo(p, qtd) ? p.precoAtacado : p.precoVarejo; }
+function linhaCalc(p, qtd){
+  const unit = precoUnit(p, qtd);
+  const economia = atacadoAtivo(p, qtd) ? (p.precoVarejo - p.precoAtacado) * qtd : 0;
+  return { unit, subtotal: unit * qtd, economia, atacado: atacadoAtivo(p, qtd) };
+}
+
+/* ---------- Carrinho ---------- */
+function limparCarrinho(){
+  // remove itens de produtos que sumiram / ajusta ao estoque atual
+  for (const id of Object.keys(carrinho)){
+    const p = produtos.find(x => x.id === id);
+    if (!p || p.estoque <= 0) { delete carrinho[id]; continue; }
+    if (carrinho[id] > p.estoque) carrinho[id] = p.estoque;
+    if (carrinho[id] <= 0) delete carrinho[id];
+  }
+}
+function add(id, n){
+  const p = produtos.find(x => x.id === id); if (!p) return;
+  const atual = carrinho[id] || 0;
+  const novo = Math.min(atual + n, p.estoque);
+  if (novo === atual) { toast("Estoque máximo atingido"); return; }
+  if (atual + n > p.estoque) toast(`Só há ${p.estoque} un. em estoque`);
+  carrinho[id] = novo;
+  if (carrinho[id] <= 0) delete carrinho[id];
+  renderTudo();
+}
+function totais(){
+  let subtotal = 0, economia = 0, itens = 0;
+  for (const [id, q] of Object.entries(carrinho)){
+    const p = produtos.find(x => x.id === id); if (!p) continue;
+    const l = linhaCalc(p, q);
+    subtotal += l.subtotal; economia += l.economia; itens += q;
+  }
+  const entrega = modalidade() === "Entrega" ? LOJA.taxaEntrega : 0;
+  return { subtotal, economia, itens, entrega, total: subtotal + (itens ? entrega : 0) };
+}
+const modalidade = () => LOJA.entregaAtiva ? document.querySelector('input[name="modal"]:checked').value : "Retirada";
+if (!LOJA.entregaAtiva){
+  $("lblModal").classList.add("hidden");
+  $("opcoesModal").classList.add("hidden");
+  $("avisoRetirada").classList.remove("hidden");
+}
+const pagamento  = () => document.querySelector('input[name="pag"]:checked').value;
+
+/* ---------- Render ---------- */
+function renderCats(){
+  $("cats").innerHTML = CATEGORIAS.map(c =>
+    `<button class="chip ${c===catAtual?"on":""}" data-cat="${esc(c)}">${esc(c)}</button>`).join("");
+}
+function renderGrid(){
+  const t = termo.trim().toLowerCase();
+  const lista = produtos.filter(p =>
+    (catAtual === "Todos" || p.categoria === catAtual) &&
+    (!t || (p.nome||"").toLowerCase().includes(t)));
+  $("vazio").classList.toggle("hidden", lista.length > 0);
+  $("grid").innerHTML = lista.map(p => {
+    const esg = p.estoque <= 0;
+    const q = carrinho[p.id] || 0;
+    const rapido = p.qtdAtacado > 1 ? p.qtdAtacado : LOJA.qtdRapidaPadrao;
+    const img = p.imagemUrl
+      ? `<img src="${esc(p.imagemUrl)}" alt="" loading="lazy" onerror="this.remove()">`
+      : (EMOJI[p.categoria] || "🍻");
+    const atac = (p.qtdAtacado > 0 && p.precoAtacado > 0)
+      ? `<div class="atac">A partir de ${p.qtdAtacado} un: ${brl(p.precoAtacado)}</div>` : "";
+    return `<article class="card ${esg?"off":""}">
+      ${esg ? '<span class="badge-off">Esgotado</span>' : ""}
+      <div class="thumb">${img}</div>
+      <div class="info">
+        <h3>${esc(p.nome)}</h3>
+        <div class="est">${esg ? "Sem estoque" : p.estoque + " un. disponíveis"}</div>
+        <div class="preco">${brl(p.precoVarejo)} un.</div>
+        ${atac}
+        <div class="ctrl">
+          ${q>0 ? `<button class="btn sm" data-add="${p.id}" data-n="-1">−</button><span class="qtd">${q}</span>` : ""}
+          <button class="btn sm pri" data-add="${p.id}" data-n="1" ${esg?"disabled":""}>+1</button>
+          <button class="btn sm pri" data-add="${p.id}" data-n="${rapido}" ${esg?"disabled":""}>+${rapido}</button>
+        </div>
+      </div></article>`;
+  }).join("");
+}
+function renderCarrinho(){
+  limparCarrinho();
+  const t = totais();
+  $("barra").classList.toggle("hidden", t.itens === 0);
+  $("barraQtd").textContent = `🛒 ${t.itens} ${t.itens===1?"item":"itens"}`;
+  $("barraTotal").textContent = brl(t.total);
+
+  const ids = Object.keys(carrinho);
+  $("itensCarrinho").innerHTML = ids.length ? ids.map(id => {
+    const p = produtos.find(x => x.id === id), q = carrinho[id], l = linhaCalc(p, q);
+    return `<div class="linha">
+      <div class="n"><b>${esc(p.nome)}</b>
+        <small>${q} × ${brl(l.unit)} ${l.atacado ? '<span class="tag-atac">· preço de atacado</span>' : ""}</small></div>
+      <div style="text-align:right"><b>${brl(l.subtotal)}</b>
+        <div class="ctrl" style="justify-content:flex-end;margin-top:4px">
+          <button class="btn sm" data-add="${id}" data-n="-1">−</button>
+          <button class="btn sm" data-add="${id}" data-n="1">+</button>
+          <button class="btn sm err" data-rm="${id}">✕</button>
+        </div></div></div>`;
+  }).join("") : '<div class="vazio">Carrinho vazio</div>';
+
+  $("ecoBox").classList.toggle("hidden", t.economia <= 0);
+  $("ecoBox").textContent = `🎉 Você está economizando ${brl(t.economia)} com o preço de atacado!`;
+
+  $("resumo").innerHTML =
+    `<div class="tot"><span>Subtotal</span><span>${brl(t.subtotal)}</span></div>` +
+    (modalidade()==="Entrega" ? `<div class="tot"><span>Taxa de entrega</span><span>${brl(LOJA.taxaEntrega)}</span></div>` : "") +
+    `<div class="tot g"><span>Total</span><span>${brl(t.total)}</span></div>`;
+  $("finalizar").disabled = ids.length === 0;
+}
+function renderTudo(){ renderGrid(); renderCarrinho(); }
+
+/* ---------- Eventos ---------- */
+$("cats").addEventListener("click", e => {
+  const b = e.target.closest("[data-cat]"); if (!b) return;
+  catAtual = b.dataset.cat; renderCats(); renderGrid();
+});
+$("busca").addEventListener("input", e => { termo = e.target.value; renderGrid(); });
+document.addEventListener("click", e => {
+  const a = e.target.closest("[data-add]");
+  if (a) return add(a.dataset.add, parseInt(a.dataset.n, 10));
+  const r = e.target.closest("[data-rm]");
+  if (r){ delete carrinho[r.dataset.rm]; renderTudo(); }
+});
+$("abrirCarrinho").onclick = () => $("sheet").classList.remove("hidden");
+$("fechar").onclick = () => $("sheet").classList.add("hidden");
+$("sheet").addEventListener("click", e => { if (e.target.id === "sheet") $("sheet").classList.add("hidden"); });
+
+function atualizarForm(){
+  $("boxEndereco").classList.toggle("hidden", modalidade() !== "Entrega");
+  const p = pagamento();
+  $("boxPix").classList.toggle("hidden", p !== "Pix");
+  $("boxCartao").classList.toggle("hidden", p !== "Cartão");
+  $("boxTroco").classList.toggle("hidden", p !== "Dinheiro");
+  renderCarrinho();
+}
+document.querySelectorAll('input[name="modal"],input[name="pag"]').forEach(i => i.addEventListener("change", atualizarForm));
+
+$("copiarPix").onclick = async () => {
+  try { await navigator.clipboard.writeText(LOJA.pixChave); }
+  catch {
+    const t = document.createElement("textarea"); t.value = LOJA.pixChave;
+    document.body.appendChild(t); t.select(); document.execCommand("copy"); t.remove();
+  }
+  toast("Chave Pix copiada!");
+};
+
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2200);
+}
+function mostrarErro(m){ const e = $("erro"); e.textContent = m; e.classList.remove("hidden"); e.scrollIntoView({block:"center",behavior:"smooth"}); }
+
+/* ---------- Finalizar pedido ---------- */
+$("finalizar").onclick = async () => {
+  $("erro").classList.add("hidden");
+  const nome = $("nome").value.trim();
+  const whats = $("whats").value.replace(/\D/g, "");
+  const modal = modalidade(), pag = pagamento();
+  const endereco = $("endereco").value.trim();
+  const trocoPara = pag === "Dinheiro" && $("troco").value ? Number($("troco").value) : null;
+
+  if (Object.keys(carrinho).length === 0) return mostrarErro("Seu carrinho está vazio.");
+  if (nome.length < 2) return mostrarErro("Informe seu nome.");
+  if (whats.length < 10) return mostrarErro("Informe seu WhatsApp com DDD.");
+  if (modal === "Entrega" && endereco.length < 8) return mostrarErro("Informe o endereço de entrega.");
+
+  const btn = $("finalizar"); btn.disabled = true; btn.textContent = "Enviando pedido...";
+  try {
+    const pedidoRef = doc(collection(db, "pedidos"));
+    const numero = String(Date.now()).slice(-6);
+    const ids = Object.keys(carrinho);
+    const qtds = {...carrinho};
+
+    const pedido = await runTransaction(db, async tx => {
+      // 1) LER tudo primeiro (exigência do Firestore)
+      const snaps = await Promise.all(ids.map(id => tx.get(doc(db, "produtos", id))));
+      const itens = []; let subtotal = 0, economia = 0;
+      snaps.forEach((s, i) => {
+        const q = qtds[ids[i]];
+        if (!s.exists()) throw new Error("Um dos produtos não está mais disponível. Atualize a página.");
+        const p = { id: s.id, ...s.data() };
+        if ((p.estoque || 0) < q) throw new Error(`Estoque insuficiente de "${p.nome}" (restam ${p.estoque || 0} un.). Ajuste a quantidade.`);
+        const l = linhaCalc(p, q);   // preço recalculado com dados FRESCOS do banco
+        subtotal += l.subtotal; economia += l.economia;
+        itens.push({ id: p.id, nome: p.nome, qtd: q, precoUnit: l.unit, subtotal: l.subtotal, atacado: l.atacado });
+      });
+      const taxa = modal === "Entrega" ? LOJA.taxaEntrega : 0;
+      const total = subtotal + taxa;
+      if (trocoPara !== null && trocoPara < total) throw new Error(`O valor do troco (${brl(trocoPara)}) é menor que o total (${brl(total)}).`);
+
+      // 2) ESCREVER: abate estoque + grava pedido
+      snaps.forEach((s, i) => tx.update(s.ref, { estoque: (s.data().estoque || 0) - qtds[ids[i]] }));
+      const doc_ = {
+        numero,
+        cliente: { nome, whatsapp: whats },
+        modalidade: modal,
+        endereco: modal === "Entrega" ? endereco : null,
+        itens, subtotal, taxaEntrega: taxa, total, economia,
+        pagamento: pag,
+        trocoPara,
+        trocoValor: trocoPara !== null ? Math.round((trocoPara - total) * 100) / 100 : null,
+        status: "novo", impresso: false,
+        dataHora: serverTimestamp()
+      };
+      tx.set(pedidoRef, doc_);
+      return doc_;
+    });
+
+    const url = `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(montarMensagem(pedido))}`;
+    $("sucNum").textContent = "#" + numero;
+    $("linkZap").href = url;
+    carrinho = {};
+    $("viewCheckout").classList.add("hidden");
+    $("viewSucesso").classList.remove("hidden");
+    renderTudo();
+    window.location.href = url;   // abre o WhatsApp imediatamente
+  } catch (err) {
+    console.error(err);
+    const m = err && err.message ? err.message : "";
+    mostrarErro(m.includes("permission") ? "Não foi possível registrar o pedido (permissão). Tente novamente." : (m || "Erro ao enviar o pedido."));
+  } finally {
+    btn.disabled = false; btn.textContent = "Finalizar e enviar no WhatsApp";
+  }
+};
+$("novoPedido").onclick = () => {
+  $("viewSucesso").classList.add("hidden");
+  $("viewCheckout").classList.remove("hidden");
+  $("sheet").classList.add("hidden");
+};
+
+function montarMensagem(p){
+  const L = [];
+  L.push(`*NOVO PEDIDO #${p.numero}* — ${LOJA.nome}`);
+  L.push(`👤 ${p.cliente.nome}`);
+  L.push(`📱 ${p.cliente.whatsapp}`);
+  L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*\n📍 ${LOJA.endereco}\n🗺 ${mapaUrl}`);
+  L.push("", "*Itens:*");
+  p.itens.forEach(i => L.push(`• ${i.qtd}x ${i.nome} (${brl(i.precoUnit)}${i.atacado ? " atacado" : ""}) = ${brl(i.subtotal)}`));
+  L.push("", `Subtotal: ${brl(p.subtotal)}`);
+  if (p.taxaEntrega) L.push(`Taxa de entrega: ${brl(p.taxaEntrega)}`);
+  if (p.economia > 0) L.push(`Economia no atacado: ${brl(p.economia)}`);
+  L.push(`*TOTAL: ${brl(p.total)}*`, "");
+  if (p.pagamento === "Dinheiro")
+    L.push(p.trocoPara !== null ? `💵 Dinheiro — troco para ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : "💵 Dinheiro — sem troco");
+  else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}\n(enviar o comprovante aqui)`);
+  else L.push("💳 Cartão na entrega/balcão");
+  return L.join("\n");
+}
+
+/* ---------- Produtos em tempo real ---------- */
+renderCats();
+atualizarForm();
+onSnapshot(collection(db, "produtos"), snap => {
+  produtos = snap.docs.map(d => {
+    const x = d.data();
+    return { id: d.id, nome: x.nome || "Sem nome", categoria: x.categoria || "", imagemUrl: x.imagemUrl || "",
+      estoque: Number(x.estoque) || 0, precoVarejo: Number(x.precoVarejo) || 0,
+      qtdAtacado: Number(x.qtdAtacado) || 0, precoAtacado: Number(x.precoAtacado) || 0 };
+  }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+  renderTudo();
+}, err => {
+  console.error(err);
+  $("vazio").textContent = "Não foi possível carregar os produtos. Verifique o firebaseConfig e as regras.";
+  $("vazio").classList.remove("hidden");
+});
+</script>
+</body>
+</html>

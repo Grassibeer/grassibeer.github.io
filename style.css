@@ -1,0 +1,147 @@
+/* =====================================================================
+   style.css — Distribuidora de Bebidas (loja + balcão + impressão térmica)
+   ===================================================================== */
+:root{
+  --bg:#0e1014; --panel:#171a21; --panel2:#1f232c; --line:#2a2f3a;
+  --txt:#f2f4f8; --mut:#9aa3b2; --acc:#f5a623; --acc2:#ffc65c;
+  --ok:#2ecc71; --err:#ff5a5f; --info:#4da3ff; --r:14px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-bottom:90px}
+h1,h2,h3{margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:12px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--acc)}
+label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
+.hidden{display:none!important}
+.mut{color:var(--mut)}
+
+/* ---------- Botões ---------- */
+.btn{border:0;border-radius:10px;padding:11px 14px;font-weight:700;background:var(--panel2);color:var(--txt);cursor:pointer;border:1px solid var(--line)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.btn.pri{background:var(--acc);color:#1a1100;border-color:var(--acc)}
+.btn.ok{background:var(--ok);color:#04210f;border-color:var(--ok)}
+.btn.err{background:transparent;color:var(--err);border-color:var(--err)}
+.btn.sm{padding:7px 10px;font-size:.85rem}
+.btn.block{width:100%;padding:15px;font-size:1.05rem}
+
+/* ---------- Topo / busca / categorias ---------- */
+.topo{position:sticky;top:0;z-index:20;background:rgba(14,16,20,.95);backdrop-filter:blur(8px);padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+.topo h1{font-size:1.25rem;color:var(--acc)}
+.topo .sub{font-size:.8rem;color:var(--mut);margin-bottom:8px}
+.cats{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+.cats::-webkit-scrollbar{display:none}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:999px;padding:8px 14px;font-size:.9rem;cursor:pointer}
+.chip.on{background:var(--acc);color:#1a1100;border-color:var(--acc);font-weight:700}
+
+/* ---------- Grade de produtos ---------- */
+.wrap{max-width:900px;margin:0 auto;padding:12px 14px}
+.grid{display:grid;grid-template-columns:1fr;gap:12px}
+@media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+.card{display:flex;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;position:relative}
+.card.off{opacity:.55}
+.thumb{flex:0 0 84px;height:84px;border-radius:12px;background:var(--panel2);display:flex;align-items:center;justify-content:center;font-size:2.4rem;overflow:hidden}
+.thumb img{width:100%;height:100%;object-fit:cover}
+.info{flex:1;min-width:0}
+.info h3{font-size:1rem}
+.est{font-size:.78rem;color:var(--mut);margin:2px 0}
+.preco{font-weight:800;font-size:1.1rem}
+.atac{font-size:.82rem;color:var(--acc2);font-weight:600}
+.badge-off{position:absolute;top:10px;right:10px;background:var(--err);color:#fff;font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:6px}
+.ctrl{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.ctrl .qtd{min-width:28px;text-align:center;font-weight:800}
+.vazio{text-align:center;color:var(--mut);padding:40px 0}
+
+/* ---------- Barra do carrinho + sheet ---------- */
+.barra{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 14px;background:var(--panel);border-top:1px solid var(--line)}
+.barra button{width:100%;display:flex;justify-content:space-between;align-items:center;background:var(--acc);color:#1a1100;border:0;border-radius:12px;padding:14px 16px;font-weight:800;font-size:1.05rem}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.65);display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow-y:auto;border-radius:20px 20px 0 0;padding:16px 16px 28px;border:1px solid var(--line)}
+.sheet .head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.linha{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px dashed var(--line);align-items:center}
+.linha .n{flex:1;min-width:0}
+.linha small{color:var(--mut);display:block}
+.tag-atac{color:var(--ok);font-size:.75rem;font-weight:700}
+.tot{display:flex;justify-content:space-between;padding:4px 0}
+.tot.g{font-size:1.3rem;font-weight:800;color:var(--acc)}
+.eco{background:rgba(46,204,113,.12);border:1px solid var(--ok);color:var(--ok);border-radius:10px;padding:8px 10px;margin:8px 0;font-weight:700;text-align:center}
+.opcoes{display:flex;gap:8px;flex-wrap:wrap}
+.opcoes label{flex:1;min-width:110px;margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:11px;text-align:center;color:var(--txt);cursor:pointer}
+.opcoes input{display:none}
+.opcoes input:checked + span{color:var(--acc);font-weight:800}
+.opcoes label:has(input:checked){border-color:var(--acc)}
+.pixbox{background:var(--panel2);border:1px dashed var(--acc);border-radius:10px;padding:10px;margin-top:8px;word-break:break-all}
+.msg-err{background:rgba(255,90,95,.12);border:1px solid var(--err);color:var(--err);border-radius:10px;padding:10px;margin:10px 0}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#000;color:#fff;border:1px solid var(--line);padding:10px 16px;border-radius:999px;z-index:99;font-size:.9rem}
+.sucesso{text-align:center;padding:20px 6px}
+.sucesso .ico{font-size:3rem}
+
+/* ---------- Balcão ---------- */
+.login{max-width:380px;margin:12vh auto;padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r)}
+.login h1{color:var(--acc);margin-bottom:10px}
+.nav{display:flex;gap:8px;align-items:center;padding:10px 14px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20;flex-wrap:wrap}
+.nav .sp{flex:1}
+.tab{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;font-weight:700;cursor:pointer;color:var(--txt)}
+.tab.on{background:var(--acc);color:#1a1100;border-color:var(--acc)}
+.sw{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--mut);margin:0}
+.sw input{width:auto}
+.ped{background:var(--panel);border:1px solid var(--line);border-left:6px solid var(--info);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.ped.novo{border-left-color:var(--acc)}
+.ped.separado{border-left-color:var(--info)}
+.ped.entregue{border-left-color:var(--ok);opacity:.7}
+.ped .top{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap}
+.ped .num{font-weight:800;font-size:1.15rem}
+.st{font-size:.72rem;font-weight:800;padding:3px 8px;border-radius:6px;text-transform:uppercase;background:var(--panel2)}
+.st.novo{background:var(--acc);color:#1a1100}
+.st.separado{background:var(--info);color:#001a33}
+.st.entregue{background:var(--ok);color:#04210f}
+.ped ul{margin:8px 0;padding-left:18px}
+.ped .acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.nao-imp{color:var(--err);font-weight:800;font-size:.75rem}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.form-grid .full{grid-column:1/-1}
+.prod-row{display:flex;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:8px;flex-wrap:wrap}
+.prod-row .nm{flex:1;min-width:160px}
+.prod-row .nm small{display:block;color:var(--mut)}
+.prod-row input.qt{width:74px;padding:8px}
+.est-ok{color:var(--ok);font-weight:800}
+.est-baixo{color:var(--acc);font-weight:800}
+.est-zero{color:var(--err);font-weight:800}
+
+/* ---------- Área de impressão (oculta na tela) ---------- */
+#area-impressao{display:none}
+
+/* =====================================================================
+   IMPRESSÃO TÉRMICA NÃO FISCAL — 80mm
+   Para bobina de 58mm: troque "80mm" por "58mm" no @page e
+   "72mm" por "48mm" em #area-impressao.
+   ===================================================================== */
+@media print{
+  @page{size:80mm auto;margin:0}
+  html,body{background:#fff!important;color:#000!important;margin:0!important;padding:0!important}
+  /* esconde TUDO que está no body, exceto a área de impressão */
+  body > *:not(#area-impressao){display:none!important}
+  #area-impressao{
+    display:block!important;width:72mm;margin:0 auto;padding:2mm 1mm 8mm;
+    background:#fff;color:#000;font-family:"Courier New",Courier,monospace;
+    font-size:13px;line-height:1.25;font-weight:700;
+  }
+  #area-impressao *{color:#000!important;background:transparent;box-shadow:none!important}
+  #area-impressao .c{text-align:center}
+  #area-impressao .loja{font-size:17px;font-weight:900;text-align:center}
+  #area-impressao .via{text-align:center;font-size:14px;margin:2px 0 4px}
+  #area-impressao .sep{border-top:2px dashed #000;margin:5px 0}
+  #area-impressao .num{font-size:26px;font-weight:900;text-align:center}
+  #area-impressao .tipo{background:#000!important;color:#fff!important;text-align:center;font-size:22px;font-weight:900;padding:4px 0;margin:5px 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  #area-impressao .tipo{color:#fff!important}
+  #area-impressao .it{display:flex;gap:6px;font-size:17px;font-weight:900;margin:5px 0;align-items:flex-start}
+  #area-impressao .it .q{min-width:44px;font-size:22px}
+  #area-impressao .it .box{font-size:20px}
+  #area-impressao .sm{font-size:12px;font-weight:700}
+  #area-impressao .lg{font-size:16px;font-weight:900}
+  #area-impressao .troco{border:3px solid #000;padding:4px;text-align:center;font-size:19px;font-weight:900;margin:6px 0}
+  #area-impressao .row{display:flex;justify-content:space-between;gap:6px}
+  #area-impressao .end{font-size:15px;font-weight:900;word-break:break-word}
+}
