@@ -1,0 +1,1680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Balcão — Grassi beer</title>
+<link rel="icon" href="logo.jpg">
+<link rel="stylesheet" href="style.css?v=5">
+<style>
+body{padding-bottom:88px!important}
+.topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:10px;padding:10px 14px;background:rgba(14,16,20,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.tb-logo{width:38px;height:38px;border-radius:50%;flex:0 0 auto}
+.tb-txt{flex:1;min-width:0}
+.tb-titulo{font-weight:800;font-size:1.15rem;line-height:1.15}
+.tb-sub{font-size:.7rem;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb-sair{background:none;border:1px solid var(--line);color:var(--mut);border-radius:10px;padding:7px 12px;font-size:.85rem;cursor:pointer}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:var(--panel);border-top:1px solid var(--line);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.bn-item{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;color:var(--mut);padding:7px 2px 5px;border-radius:12px;font-size:.64rem;font-weight:700;cursor:pointer}
+.bn-item .ic{font-size:1.25rem;filter:grayscale(1);opacity:.65}
+.bn-item.on{color:var(--acc)}
+.bn-item.on .ic{filter:none;opacity:1}
+.bn-item.on::before{content:"";position:absolute;top:-7px;width:26px;height:3px;border-radius:3px;background:var(--acc)}
+.badge{position:absolute;top:1px;left:calc(50% + 6px);background:var(--err);color:#fff;border-radius:999px;font-size:.68rem;font-weight:800;min-width:18px;height:18px;padding:0 5px;display:inline-flex;align-items:center;justify-content:center}
+.acord{background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:12px;padding:0 14px}
+.acord>summary{padding:14px 0;font-weight:800;cursor:pointer;list-style:none}
+.acord>summary::-webkit-details-marker{display:none}
+.acord>summary::after{content:"▾";float:right;color:var(--mut)}
+.acord[open]>summary::after{content:"▴"}
+.acord[open]{padding-bottom:14px}
+.scan{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:14px}
+.scan-box{background:var(--panel);border-radius:16px;padding:14px;width:100%;max-width:460px}
+.scan-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.scan-video{position:relative;border-radius:12px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.scan-video video{width:100%;height:100%;object-fit:cover}
+.scan-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid var(--acc);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.38)}
+.scan-manual{display:flex;gap:8px;margin-top:10px}
+.scan-qtd{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.scan-qtd .btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.scan-qtd input{width:76px;padding:6px 8px;text-align:center;font-weight:700}
+.caixa-box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
+.fiado-card{background:var(--panel);border:1px solid var(--line);border-left:4px solid #f59e0b;border-radius:12px;padding:12px;margin-bottom:10px}
+.fiado-card.pago{border-left-color:var(--ok);opacity:.75}
+</style>
+</head>
+<body style="padding-bottom:30px">
+
+<!-- LOGIN -->
+<section id="telaLogin" class="login">
+  <h1>🔒 Balcão</h1>
+  <p class="mut">Acesso restrito à equipe.</p>
+  <form id="formLogin">
+    <label>E-mail</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label>Senha</label>
+    <input id="senha" type="password" autocomplete="current-password" required>
+    <div id="loginErro" class="msg-err hidden"></div>
+    <button class="btn pri block" style="margin-top:14px">Entrar</button>
+  </form>
+</section>
+
+<!-- PAINEL -->
+<section id="telaApp" class="hidden">
+  <header class="topbar">
+    <img src="logo.jpg" class="tb-logo" alt="">
+    <div class="tb-txt"><div class="tb-titulo" id="tituloAba">Pedidos</div><div class="tb-sub" id="quemSou"></div></div>
+    <label class="sw hidden" id="lblAutoPrint"><input type="checkbox" id="autoPrint" checked> Impressão automática</label>
+    <button class="tb-sair" id="sair">Sair</button>
+  </header>
+
+  <nav class="bnav">
+    <button class="bn-item on" data-tab="pedidos" data-title="Pedidos"><span class="ic">📋</span><span>Pedidos</span><span id="badgeNovos" class="badge hidden">0</span></button>
+    <button class="bn-item" data-tab="pdv" data-title="Venda balcão"><span class="ic">🧾</span><span>Balcão</span></button>
+    <button class="bn-item" data-tab="fiado" data-title="Contas a receber"><span class="ic">📒</span><span>Receber</span><span id="badgeFiado" class="badge hidden" style="background:#f59e0b;color:#111">0</span></button>
+    <button class="bn-item" data-tab="produtos" data-title="Produtos e estoque"><span class="ic">📦</span><span>Produtos</span></button>
+    <button class="bn-item" data-tab="relatorios" data-title="Caixa e Relatórios"><span class="ic">💰</span><span>Caixa</span></button>
+    <button class="bn-item hidden" id="tabEquipe" data-tab="equipe" data-title="Equipe"><span class="ic">👥</span><span>Equipe</span></button>
+  </nav>
+
+  <main class="wrap">
+    <div id="alertaEstoque" class="alerta hidden"></div>
+
+    <!-- ================= PEDIDOS ================= -->
+    <div id="aba-pedidos">
+      <div class="filtros">
+        <input id="fBusca" type="search" placeholder="🔎 Loja, nome, telefone ou nº do pedido">
+        <select id="fStatus">
+          <option value="">Todos os status</option>
+          <option value="novo">Novo</option>
+          <option value="separado">Em separação</option>
+          <option value="pronto">Pronto p/ retirada</option>
+          <option value="entregue">Retirado / concluído</option>
+          <option value="cancelado">Cancelado</option>
+        </select>
+      </div>
+      <details class="acord">
+        <summary>📅 Buscar por período</summary>
+        <div class="filtros">
+          <input id="hDe" type="date" title="De">
+          <input id="hAte" type="date" title="Até">
+          <button class="btn sm" id="hBuscar">Buscar período</button>
+          <button class="btn sm hidden" id="hVoltar">Voltar para hoje</button>
+        </div>
+      </details>
+      <div class="mut" id="resumoDia" style="margin-bottom:10px"></div>
+      <div id="listaPedidos"></div>
+    </div>
+
+    <!-- ================= VENDA BALCÃO (PDV) ================= -->
+    <div id="aba-pdv" class="hidden">
+      <div style="display:flex;gap:8px;margin-bottom:10px"><input id="pdvBusca" type="search" placeholder="🔎 Buscar produto para vender..."><button class="btn pri" id="pdvScan" style="flex:0 0 auto">📷 Ler</button></div>
+      <div id="pdvLista"></div>
+      <div class="ped" style="border-left-color:var(--ok);margin-top:14px">
+        <h3>🧾 Venda atual</h3>
+        <div id="pdvCarrinho"></div>
+        <div id="pdvTotais"></div>
+        <label>Cliente / Estabelecimento *</label>
+        <input id="pdvCliente" placeholder="Nome ou loja (obrigatório p/ Fiado)">
+        <label>Pagamento</label>
+        <select id="pdvPag">
+          <option value="Dinheiro">Dinheiro</option>
+          <option value="Pix">Pix</option>
+          <option value="Cartão">Cartão</option>
+          <option value="Fiado">📒 A prazo / Fiado (Contas a receber)</option>
+        </select>
+        <div id="pdvBoxRec">
+          <label>Valor recebido (R$)</label>
+          <input id="pdvRec" type="number" min="0" step="0.01" inputmode="decimal">
+          <div id="pdvTroco" style="font-weight:800;margin-top:6px"></div>
+        </div>
+        <div id="pdvBoxFiado" class="hidden">
+          <label>Vencimento / Previsão de acerto (opcional)</label>
+          <input id="pdvVenc" type="date">
+          <label>Observação / Telefone (opcional)</label>
+          <input id="pdvObs" placeholder="Ex: Paga toda segunda / (19) 99999-9999">
+        </div>
+        <button class="btn ok block" id="pdvFinalizar" style="margin-top:12px">Registrar venda</button>
+      </div>
+    </div>
+
+    <!-- ================= CONTAS A RECEBER (FIADO) ================= -->
+    <div id="aba-fiado" class="hidden">
+      <div class="kpis" style="margin-bottom:12px">
+        <div class="kpi"><small>Total em aberto</small><b id="fiadoTotalAberto" style="color:#f59e0b">R$ 0,00</b></div>
+        <div class="kpi"><small>Contas pendentes</small><b id="fiadoQtdAberto">0</b></div>
+      </div>
+
+      <details class="acord">
+        <summary>➕ Lançar conta avulsa a receber</summary>
+        <form id="formFiadoAvulso">
+          <label>Cliente / Loja *</label>
+          <input id="faCliente" required placeholder="Ex: Bar do Zé">
+          <label>Telefone WhatsApp (opcional)</label>
+          <input id="faTel" type="tel" placeholder="(19) 99999-9999">
+          <label>Valor (R$) *</label>
+          <input id="faValor" type="number" min="0.01" step="0.01" inputmode="decimal" required>
+          <label>Vencimento (opcional)</label>
+          <input id="faVenc" type="date">
+          <label>Descrição / Itens *</label>
+          <input id="faDesc" required placeholder="Ex: 5 cx Brahma 600ml + 2 gelos">
+          <button class="btn pri block" style="margin-top:12px">Salvar conta a receber</button>
+        </form>
+      </details>
+
+      <div class="filtros">
+        <input id="fiadoBusca" type="search" placeholder="🔎 Filtrar cliente ou loja...">
+        <select id="fiadoFiltro">
+          <option value="pendente">Em aberto (Pendentes)</option>
+          <option value="pago">Recebidas (Quitadas)</option>
+          <option value="todas">Todas</option>
+        </select>
+      </div>
+      <div id="listaFiado"></div>
+    </div>
+
+    <!-- ================= PRODUTOS ================= -->
+    <div id="aba-produtos" class="hidden">
+      <button class="btn pri block" id="btnEscanear" style="margin-bottom:12px">📷 Escanear produto (cadastrar ou dar entrada)</button>
+      
+      <!-- CONFIGURAÇÕES DA LOJA (SÓ MESTRE) -->
+      <details class="acord" id="cardConfig">
+        <summary>⚙️ Configurações da Loja (Entrega, Impressora e Faixa)</summary>
+        
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+            <input type="checkbox" id="cfgEntrega"> 🛵 Liberar opção de Entrega no site
+          </label>
+          <div style="margin-top:8px">
+            <label>Taxa de entrega (R$)</label>
+            <input id="cfgTaxa" type="number" min="0" step="0.50" inputmode="decimal" placeholder="5.00">
+          </div>
+        </div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+            <input type="checkbox" id="cfgImpressao"> 🖨️ Ativar sistema de impressão (cupom 80mm)
+          </label>
+          <p class="mut" style="font-size:.8rem;margin:6px 0 0">Habilita a impressão automática de novos pedidos e o botão de reimpressão no painel.</p>
+        </div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label style="margin-top:0">📣 Faixa de promoção (aparece no topo da loja)</label>
+          <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
+          <label class="sw" style="margin-top:10px;color:var(--txt)">
+            <input type="checkbox" id="faixaAtiva"> Mostrar a faixa na loja
+          </label>
+        </div>
+
+        <button class="btn pri block" id="cfgSalvar">💾 Salvar configurações</button>
+      </details>
+
+      <details class="acord" id="acordProd">
+      <summary id="tituloForm">➕ Cadastrar produto</summary>
+      <form id="formProd">
+        <input type="hidden" id="pId">
+        <div class="form-grid">
+          <div class="full"><label>Nome</label><input id="pNome" required></div>
+          <div class="full"><label>Código de barras (opcional)</label><div style="display:flex;gap:8px"><input id="pCod" inputmode="numeric" placeholder="Escaneie ou digite"><button type="button" class="btn" id="pScan" style="flex:0 0 auto">📷</button></div></div>
+          <div><label>Categoria</label>
+            <select id="pCat">
+              <option>Cervejas</option><option>Destilados</option><option>Refrigerantes/Águas</option>
+              <option>Gelo/Carvão</option><option>Combos</option>
+              <option>Mercearia</option><option>Tabacaria</option><option>Gerais</option>
+            </select></div>
+          <div><label>Estoque (unidades)</label><input id="pEst" type="number" min="0" step="1" required value="0"></div>
+          <div><label>Avisar para repor quando chegar a (0 = não avisar)</label><input id="pMin" type="number" min="0" step="1" value="0"></div>
+          <div><label>Preço varejo (R$)</label><input id="pVar" type="number" min="0" step="0.01" required></div>
+          <div><label>Qtd mínima atacado (Pack 1)</label><input id="pQtdAt" type="number" min="0" step="1" value="12"></div>
+          <div><label>Preço atacado (R$)</label><input id="pPrAt" type="number" min="0" step="0.01"></div>
+          <div class="full" style="background:var(--panel2);padding:10px;border-radius:10px;border:1px solid var(--line)">
+            <label class="sw" style="margin:0;color:var(--txt);font-weight:700">
+              <input type="checkbox" id="pPack24"> 📦 Oferecer botão de Pack com 24 un. na loja e no balcão
+            </label>
+            <div id="boxPrecoPack24" class="hidden" style="margin-top:8px">
+              <label>Preço unitário no Pack 24 (R$) — deixe vazio para usar o preço de atacado</label>
+              <input id="pPrPack24" type="number" min="0" step="0.01" placeholder="Opcional (ex: 3.20)">
+            </div>
+          </div>
+          <div><label>Selo na loja</label>
+            <select id="pSelo"><option value="">Nenhum</option><option>Promoção</option><option>Mais vendido</option><option>Novo</option></select></div>
+          <div><label class="sw" style="margin-top:34px"><input type="checkbox" id="pDestaque"> Destaque (aparece primeiro)</label></div>
+          <div class="full"><label>URL da imagem (opcional)</label><input id="pImg" type="url" placeholder="https://..."></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:12px">
+          <button class="btn pri" id="btnSalvarProd">Salvar produto</button>
+          <button class="btn hidden" type="button" id="cancelarEdicao">Cancelar edição</button>
+        </div>
+      </form>
+      </details>
+      <input id="filtroProd" type="search" placeholder="🔎 Filtrar produtos..." style="margin-bottom:10px">
+      <div id="listaProdutos"></div>
+    </div>
+
+    <!-- ================= CAIXA E RELATÓRIOS ================= -->
+    <div id="aba-relatorios" class="hidden">
+      <!-- FECHAMENTO DE CAIXA DO DIA -->
+      <div class="caixa-box">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0">💵 Fechamento de Caixa (Hoje)</h3>
+          <span id="cxStatusBadge" class="st novo">Aberto</span>
+        </div>
+
+        <div class="form-grid" style="margin-bottom:10px">
+          <div>
+            <label>Fundo de troco inicial (R$)</label>
+            <input id="cxFundo" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Sangrias / Retiradas (R$)</label>
+            <input id="cxSangria" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Suprimentos / Reforço (R$)</label>
+            <input id="cxSuprimento" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div>
+            <label>Dinheiro contado na gaveta (R$)</label>
+            <input id="cxContado" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0.00">
+          </div>
+          <div class="full">
+            <label>Observações do fechamento (opcional)</label>
+            <input id="cxObs" placeholder="Ex: Sangria para pagamento de gelo / entrega">
+          </div>
+        </div>
+
+        <div id="cxResumo" style="background:var(--panel2);padding:12px;border-radius:10px;border:1px solid var(--line);margin-bottom:10px"></div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn pri" id="cxSalvar" style="flex:1">🔒 Fechar / Salvar Caixa de Hoje</button>
+          <button class="btn" id="cxImprimir">🖨 Imprimir Fechamento</button>
+        </div>
+      </div>
+
+      <details class="acord">
+        <summary>📜 Histórico de Caixas Fechados</summary>
+        <div id="cxHistorico"></div>
+      </details>
+
+      <!-- RELATÓRIOS DE VENDAS -->
+      <h3 style="margin:16px 0 8px">📊 Relatório de Vendas</h3>
+      <div class="filtros">
+        <select id="rPeriodo">
+          <option value="hoje">Hoje</option>
+          <option value="7">Últimos 7 dias</option>
+          <option value="30">Últimos 30 dias</option>
+          <option value="mes">Mês atual</option>
+          <option value="custom">Período personalizado</option>
+        </select>
+        <button class="btn pri sm" id="rGerar">Gerar relatório</button>
+      </div>
+      <div class="filtros hidden" id="rCustom"><input id="rDe" type="date"><input id="rAte" type="date"></div>
+      <div id="relResultado" class="mut">Escolha o período e toque em "Gerar relatório".</div>
+      <div class="filtros" style="margin-top:14px">
+        <button class="btn sm" id="rCsv">⬇️ Exportar pedidos (planilha CSV)</button>
+        <button class="btn sm" id="rBackup">💾 Backup completo (JSON)</button>
+      </div>
+      <p class="mut" style="font-size:.8rem">O backup baixa todos os produtos, pedidos, contas a receber e fechamentos de caixa.</p>
+    </div>
+
+    <!-- ================= EQUIPE (só login mestre) ================= -->
+    <div id="aba-equipe" class="hidden">
+      <form id="formEquipe" class="ped" style="border-left-color:var(--acc)">
+        <h3>👥 Criar usuário da equipe</h3>
+        <p class="mut" style="font-size:.85rem">O usuário entra no balcão com este e-mail e senha. Ele pode ver pedidos, vender e mexer em estoque, mas não cria outros usuários.</p>
+        <label>Nome</label><input id="eNome" required>
+        <label>E-mail (pode ser fictício, ex: joao@grassibeer.com.br)</label><input id="eEmail" type="email" required>
+        <label>Senha (mínimo 6 caracteres)</label><input id="eSenha" type="text" minlength="6" required autocomplete="off">
+        <div id="eErro" class="msg-err hidden"></div>
+        <button class="btn pri block" style="margin-top:12px">Criar usuário</button>
+      </form>
+      <h3 style="margin:14px 0 8px">Usuários com acesso</h3>
+      <div id="listaEquipe"></div>
+    </div>
+  </main>
+</section>
+
+<!-- LEITOR DE CÓDIGO DE BARRAS (câmera) -->
+<div id="scanModal" class="scan hidden">
+  <div class="scan-box">
+    <div class="scan-top"><b id="scanTitulo">Ler código de barras</b><button class="btn sm" id="scanFechar">Fechar</button></div>
+    <div class="scan-video"><video id="scanVideo" playsinline muted></video><div class="scan-mira"></div></div>
+    
+    <!-- SELETOR DE QUANTIDADE PARA ENTRADA AUTOMÁTICA NO ESTOQUE -->
+    <div id="scanQtdBox" class="scan-qtd hidden">
+      <span class="mut" style="font-size:.82rem;font-weight:700">Somar por bip:</span>
+      <button type="button" class="btn sm on" data-sqtd="1">+1</button>
+      <button type="button" class="btn sm" data-sqtd="6">+6</button>
+      <button type="button" class="btn sm" data-sqtd="12">+12</button>
+      <button type="button" class="btn sm" data-sqtd="24">+24</button>
+      <input id="scanQtdVal" type="number" min="1" step="1" value="1" inputmode="numeric" title="Quantidade personalizada">
+    </div>
+
+    <div id="scanMsg" class="mut" style="margin-top:8px;min-height:2.6em;font-size:.9rem">Aponte a câmera para o código de barras</div>
+    <div class="scan-manual"><input id="scanManual" inputmode="numeric" placeholder="ou digite o código"><button class="btn pri sm" id="scanOk">OK</button></div>
+  </div>
+</div>
+
+<!-- ÁREA DE IMPRESSÃO (única coisa visível no @media print) — deve ficar direto dentro do <body> -->
+<div id="area-impressao"></div>
+
+<script type="module">
+/* =====================================================================
+   CONFIGURAÇÃO
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyA_wnL_xqFZ8ceWZi8-6P9ymv6gWhYMo0Q",
+  authDomain: "grassibeer.firebaseapp.com",
+  projectId: "grassibeer",
+  storageBucket: "grassibeer.firebasestorage.app",
+  messagingSenderId: "1003255582951",
+  appId: "1:1003255582951:web:f830ff37fbbcaf30a19242"
+};
+const MASTER_EMAIL = "grassibeer@vendas.com.br";   // login mestre (o mesmo das regras do Firestore)
+const NOME_LOJA = "Grassi beer";   // aparece no topo do cupom
+const LOJA = {                             // usado na mensagem de aviso ao cliente
+  endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",
+  horario: "Todos os dias, das 9h30 às 23h30",
+  mapsUrl: ""                              // opcional: link do Google Maps; vazio = busca pelo endereço
+};
+const APPCHECK_SITE_KEY = "";              // opcional (segurança extra): chave reCAPTCHA v3 do App Check. Vazio = desligado
+/* ===================================================================== */
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut,
+         createUserWithEmailAndPassword, sendPasswordResetEmail }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, doc, query, where, orderBy, onSnapshot, getDoc, getDocs,
+         runTransaction, updateDoc, addDoc, setDoc, deleteDoc, increment, Timestamp, serverTimestamp }
+  from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const app = initializeApp(firebaseConfig);
+if (APPCHECK_SITE_KEY) {
+  try {
+    const ac = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js");
+    ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.error("App Check:", e); }
+}
+const auth = getAuth(app);
+const db   = getFirestore(app);
+const appSec  = initializeApp(firebaseConfig, "sec");
+const authSec = getAuth(appSec);
+
+const $ = id => document.getElementById(id);
+const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dataHora = ts => ts && ts.toDate ? ts.toDate().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "--";
+const hojeInicio = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
+const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const addDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+const dataInput = v => new Date(v + "T00:00:00");
+const fmtDataBR = iso => iso ? iso.split("-").reverse().join("/") : "";
+
+let pedidos = [], pedidosHist = null, produtos = [], contasReceber = [], caixasHist = [];
+let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null, unsubFiado = null, unsubCaixas = null;
+let primeiraCarga = true, ehMaster = false, userEmailAtual = "";
+let impressaoAtiva = false;
+
+/* ---------- Som de alerta (Web Audio API, sem arquivo) ---------- */
+let audioCtx = null;
+function iniciarAudio(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch {}
+}
+document.addEventListener("click", iniciarAudio);
+function beep(){
+  if (!audioCtx) return;
+  const t0 = audioCtx.currentTime;
+  [880, 1175, 880, 1175].forEach((f, i) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "square"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t0 + i*0.2);
+    g.gain.exponentialRampToValueAtTime(0.3, t0 + i*0.2 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + i*0.2 + 0.18);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0 + i*0.2); o.stop(t0 + i*0.2 + 0.2);
+  });
+}
+function beepCurto(){
+  if (!audioCtx) return;
+  try {
+    const t0 = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = 1046;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + 0.13);
+  } catch {}
+}
+
+/* ---------- Login / permissões ---------- */
+$("formLogin").addEventListener("submit", async e => {
+  e.preventDefault(); iniciarAudio();
+  $("loginErro").classList.add("hidden");
+  try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("senha").value); }
+  catch (err) {
+    $("loginErro").textContent = "E-mail ou senha inválidos.";
+    $("loginErro").classList.remove("hidden");
+  }
+});
+$("sair").onclick = () => signOut(auth);
+
+function limparTudo(){
+  [unsubPedidos, unsubProdutos, unsubEquipe, unsubConfig, unsubFiado, unsubCaixas].forEach(u => u && u());
+  unsubPedidos = unsubProdutos = unsubEquipe = unsubConfig = unsubFiado = unsubCaixas = null;
+  pedidos = []; pedidosHist = null; produtos = []; contasReceber = []; caixasHist = [];
+  primeiraCarga = true; ehMaster = false; userEmailAtual = "";
+}
+onAuthStateChanged(auth, async user => {
+  if (!user){
+    limparTudo();
+    $("telaLogin").classList.remove("hidden"); $("telaApp").classList.add("hidden");
+    return;
+  }
+  const email = (user.email || "").toLowerCase();
+  const master = email === MASTER_EMAIL.toLowerCase();
+  if (!master){
+    try {
+      const s = await getDoc(doc(db, "equipe", email));
+      if (!s.exists()) throw new Error("sem acesso");
+    } catch {
+      await signOut(auth);
+      $("loginErro").textContent = "Este usuário não tem permissão de acesso ao balcão.";
+      $("loginErro").classList.remove("hidden");
+      return;
+    }
+  }
+  ehMaster = master;
+  userEmailAtual = email;
+  $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
+  $("tabEquipe").classList.toggle("hidden", !master);
+  $("acordProd").classList.toggle("hidden", !master);
+  $("cardConfig").classList.toggle("hidden", !master);
+  $("quemSou").textContent = (master ? "👑 " : "👤 ") + email;
+  iniciarListeners();
+});
+
+/* ---------- Abas ---------- */
+function abrirAba(nome){
+  document.querySelectorAll("[data-tab]").forEach(x => x.classList.toggle("on", x.dataset.tab === nome));
+  document.querySelectorAll('[id^="aba-"]').forEach(x => x.classList.toggle("hidden", x.id !== "aba-" + nome));
+  const b = document.querySelector('[data-tab="' + nome + '"]');
+  if (b) $("tituloAba").textContent = b.dataset.title;
+  if (nome === "relatorios") renderFechamentoCaixa();
+  window.scrollTo({ top: 0 });
+}
+document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
+
+/* ---------- Impressão automática (controlada pelo painel) ---------- */
+let autoPrint = true;
+try { autoPrint = localStorage.getItem("autoPrint") !== "0"; } catch {}
+$("autoPrint").checked = autoPrint;
+$("autoPrint").onchange = e => {
+  autoPrint = e.target.checked;
+  try { localStorage.setItem("autoPrint", autoPrint ? "1" : "0"); } catch {}
+  if (impressaoAtiva && autoPrint) pedidos.filter(p => p.impresso === false).forEach(enfileirar);
+};
+
+function aplicarEstadoImpressao(ativo){
+  impressaoAtiva = !!ativo;
+  $("lblAutoPrint").classList.toggle("hidden", !impressaoAtiva);
+  renderPedidos();
+  if (impressaoAtiva && autoPrint && !primeiraCarga){
+    pedidos.filter(p => p.impresso === false).forEach(enfileirar);
+  }
+}
+
+const fila = [], naFila = new Set();
+let imprimindo = false;
+function enfileirar(p){
+  if (!impressaoAtiva || naFila.has(p.id)) return;
+  naFila.add(p.id); fila.push(p); rodarFila();
+}
+async function rodarFila(){
+  if (imprimindo) return;
+  imprimindo = true;
+  while (fila.length){
+    const p = fila.shift();
+    if (!impressaoAtiva) { naFila.delete(p.id); continue; }
+    try {
+      const ok = await runTransaction(db, async tx => {
+        const ref = doc(db, "pedidos", p.id), s = await tx.get(ref);
+        if (!s.exists() || s.data().impresso === true) return false;
+        tx.update(ref, { impresso: true });
+        return true;
+      });
+      if (ok){ beep(); await imprimir(p); }
+    } catch (err) {
+      console.error(err); naFila.delete(p.id);
+      alert("Falha ao imprimir o pedido #" + p.numero + ". Use 'Reimprimir'.");
+    }
+  }
+  imprimindo = false;
+}
+async function imprimir(p){
+  $("area-impressao").innerHTML = cupomHTML(p);
+  await new Promise(r => setTimeout(r, 200));
+  window.print();
+}
+function cupomHTML(p){
+  const entrega = p.modalidade === "Entrega";
+  const dt = p.dataHora && p.dataHora.toDate ? p.dataHora.toDate() : new Date();
+  const itens = (p.itens || []).map(i =>
+    `<div class="it"><span class="box">[&nbsp;]</span><span class="q">${esc(i.qtd)}x</span><span>${esc(i.nome)}</span></div>`).join("");
+  let pagamento = esc(p.pagamento);
+  let troco = "";
+  if (p.pagamento === "Dinheiro"){
+    if (p.trocoPara != null) troco = `<div class="troco">LEVAR TROCO: ${brl(p.trocoValor)}<div class="sm">(cliente paga com ${brl(p.trocoPara)})</div></div>`;
+    else troco = `<div class="troco">DINHEIRO — SEM TROCO</div>`;
+  }
+  if (p.pagamento === "Pix") pagamento = "PIX (conferir comprovante)";
+  return `
+    <div class="loja">${esc(NOME_LOJA)}</div>
+    <div class="via">*** VIA DE SEPARAÇÃO ***</div>
+    <div class="num">PEDIDO #${esc(p.numero)}</div>
+    <div class="c sm">${dt.toLocaleDateString("pt-BR")} ${dt.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
+    <div class="tipo">${entrega ? "ENTREGA" : "RETIRAR NO BALCÃO"}</div>
+    <div class="lg">${esc(p.cliente?.loja || "")}</div>
+    <div class="lg">Retira: ${esc(p.cliente?.nome)}</div>
+    <div class="sm">Tel: ${esc(p.cliente?.whatsapp)}</div>
+    ${entrega ? `<div class="sep"></div><div class="sm">ENDEREÇO:</div><div class="end">${esc(p.endereco)}</div>` : ""}
+    <div class="sep"></div>
+    ${itens}
+    <div class="sep"></div>
+    <div class="row sm"><span>Subtotal</span><span>${brl(p.subtotal)}</span></div>
+    ${p.taxaEntrega ? `<div class="row sm"><span>Taxa entrega</span><span>${brl(p.taxaEntrega)}</span></div>` : ""}
+    <div class="row lg"><span>TOTAL</span><span>${brl(p.total)}</span></div>
+    <div class="sep"></div>
+    <div class="lg">PAGAMENTO: ${pagamento}</div>
+    ${troco}
+    <div class="sep"></div>
+    <div class="c sm">Conferido por: ________________</div>`;
+}
+
+/* ---------- Listeners ---------- */
+function iniciarListeners(){
+  if (unsubPedidos) return;
+  const q = query(collection(db, "pedidos"),
+    where("dataHora", ">=", Timestamp.fromDate(hojeInicio())), orderBy("dataHora", "desc"));
+  unsubPedidos = onSnapshot(q, snap => {
+    pedidos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    let novoSemImpressao = false;
+    snap.docChanges().forEach(ch => {
+      if (ch.type !== "added") return;
+      const p = { id: ch.doc.id, ...ch.doc.data() };
+      if (impressaoAtiva && p.impresso === false && autoPrint) enfileirar(p);
+      else if (!impressaoAtiva && !primeiraCarga && p.origem !== "balcao") novoSemImpressao = true;
+    });
+    if (novoSemImpressao) beep();
+    primeiraCarga = false;
+    renderPedidos();
+    renderFechamentoCaixa();
+  }, err => { console.error(err); $("listaPedidos").innerHTML = `<div class="msg-err">Erro ao carregar pedidos: ${esc(err.message)}</div>`; });
+
+  unsubProdutos = onSnapshot(collection(db, "produtos"), snap => {
+    produtos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+    renderProdutos(); renderAlerta(); renderPdv();
+  }, err => console.error(err));
+
+  unsubConfig = onSnapshot(doc(db, "config", "loja"), s => {
+    const c = s.exists() ? s.data() : {};
+    if (document.activeElement !== $("faixaTxt")) $("faixaTxt").value = c.faixa || "";
+    $("faixaAtiva").checked = !!c.ativa;
+    $("cfgEntrega").checked = !!c.entregaAtiva;
+    if (document.activeElement !== $("cfgTaxa")) $("cfgTaxa").value = c.taxaEntrega !== undefined ? c.taxaEntrega : 5;
+    $("cfgImpressao").checked = !!c.impressaoAtiva;
+    aplicarEstadoImpressao(!!c.impressaoAtiva);
+  }, () => {});
+
+  unsubFiado = onSnapshot(collection(db, "contas_receber"), snap => {
+    contasReceber = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => (b.criadoEm?.seconds || 0) - (a.criadoEm?.seconds || 0));
+    renderFiado();
+    renderFechamentoCaixa();
+  }, err => console.error("Fiado:", err));
+
+  unsubCaixas = onSnapshot(collection(db, "fechamentos_caixa"), snap => {
+    caixasHist = snap.docs.map(d => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.id).localeCompare(String(a.id)));
+    const hojeDoc = caixasHist.find(x => x.id === hojeISO());
+    if (hojeDoc){
+      $("cxStatusBadge").textContent = "Fechado hoje";
+      $("cxStatusBadge").className = "st entregue";
+      if (document.activeElement !== $("cxFundo")) $("cxFundo").value = hojeDoc.fundoTroco ?? "";
+      if (document.activeElement !== $("cxSangria")) $("cxSangria").value = hojeDoc.sangrias ?? "";
+      if (document.activeElement !== $("cxSuprimento")) $("cxSuprimento").value = hojeDoc.suprimentos ?? "";
+      if (document.activeElement !== $("cxContado")) $("cxContado").value = hojeDoc.dinheiroContado ?? "";
+      if (document.activeElement !== $("cxObs")) $("cxObs").value = hojeDoc.obs ?? "";
+    } else {
+      $("cxStatusBadge").textContent = "Aberto";
+      $("cxStatusBadge").className = "st novo";
+    }
+    renderFechamentoCaixa();
+    renderHistoricoCaixas();
+  }, err => console.error("Caixas:", err));
+
+  if (ehMaster){
+    unsubEquipe = onSnapshot(collection(db, "equipe"), snap => renderEquipe(snap.docs.map(d => d.data())), err => console.error(err));
+  }
+}
+
+/* ---------- Salvar Configurações da Loja ---------- */
+$("cfgSalvar").onclick = async () => {
+  const btn = $("cfgSalvar");
+  btn.disabled = true; btn.textContent = "Salvando...";
+  try {
+    await setDoc(doc(db, "config", "loja"), {
+      faixa: $("faixaTxt").value.trim(),
+      ativa: $("faixaAtiva").checked,
+      entregaAtiva: $("cfgEntrega").checked,
+      taxaEntrega: Math.max(0, Number($("cfgTaxa").value) || 0),
+      impressaoAtiva: $("cfgImpressao").checked
+    }, { merge: true });
+    toast("✅ Configurações da loja atualizadas!");
+  } catch (err) {
+    alert("Erro ao salvar configurações: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "💾 Salvar configurações";
+  }
+};
+
+/* ---------- Aviso ao cliente pelo WhatsApp ---------- */
+const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
+function foneZap(t){ let d = String(t || "").replace(/\D/g, ""); if (d.length <= 11) d = "55" + d; return d; }
+const temFone = p => String(p.cliente?.whatsapp || "").replace(/\D/g, "").length >= 10;
+function msgCliente(p, status){
+  const entrega = p.modalidade === "Entrega";
+  const L = [];
+  L.push(`Olá, *${p.cliente?.nome || ""}*! 👋`);
+  if (status === "pronto") L.push(entrega ? `Seu pedido *#${p.numero}* da *${NOME_LOJA}* *saiu para entrega* 🛵` : `Seu pedido *#${p.numero}* da *${NOME_LOJA}* está *PRONTO PARA RETIRADA* ✅`);
+  else if (status === "separado") L.push(`Recebemos seu pedido *#${p.numero}* da *${NOME_LOJA}* e já estamos *separando* 📦`);
+  else if (status === "entregue") L.push(`Pedido *#${p.numero}* concluído. Obrigado pela preferência! 🍻`);
+  else if (status === "cancelado") L.push(`Seu pedido *#${p.numero}* da *${NOME_LOJA}* foi *cancelado*. Qualquer dúvida, é só responder esta mensagem.`);
+  else L.push(`Recebemos seu pedido *#${p.numero}* da *${NOME_LOJA}* ✅`);
+  L.push("", `🏬 *Loja:* ${p.cliente?.loja || "—"}`, `👤 *Quem retira:* ${p.cliente?.nome || ""}`, "", "*Itens:*");
+  (p.itens || []).forEach(i => L.push(`• ${i.qtd}x ${i.nome} = ${brl(i.subtotal)}`));
+  L.push("", `*TOTAL: ${brl(p.total)}*`, `💳 Pagamento: ${p.pagamento}`);
+  if (status !== "entregue" && status !== "cancelado" && !entrega) L.push("", `📍 *Retirada:* ${LOJA.endereco}`, `🗺 ${mapaUrl}`, `🕒 ${LOJA.horario}`);
+  return L.join("
+");
+}
+function avisarCliente(p, status){
+  window.open(`https://wa.me/${foneZap(p.cliente?.whatsapp)}?text=${encodeURIComponent(msgCliente(p, status))}`, "_blank");
+}
+
+/* ---------- Aba Pedidos (ao vivo + histórico + busca) ---------- */
+const PROX = { novo: "separado", separado: "pronto", pronto: "entregue" };
+const achar = id => pedidos.find(x => x.id === id) || (pedidosHist || []).find(x => x.id === id);
+
+function filtrados(){
+  const base = pedidosHist ?? pedidos;
+  const t = $("fBusca").value.trim().toLowerCase(), st = $("fStatus").value;
+  const tDig = t.replace(/\D/g, "");
+  return base.filter(p => {
+    if (st && p.status !== st) return false;
+    if (!t) return true;
+    const alvo = [p.numero, p.cliente?.loja, p.cliente?.nome, ...(p.itens || []).map(i => i.nome)].join(" ").toLowerCase();
+    return alvo.includes(t) || (tDig.length >= 4 && String(p.cliente?.whatsapp || "").includes(tDig));
+  });
+}
+function renderPedidos(){
+  const nNovos = pedidos.filter(p => p.status === "novo").length;
+  $("badgeNovos").textContent = nNovos; $("badgeNovos").classList.toggle("hidden", !nNovos);
+  const lista = filtrados();
+  const validos = lista.filter(p => p.status !== "cancelado");
+  const total = validos.reduce((s, p) => s + (p.total || 0), 0);
+  $("resumoDia").textContent = `${pedidosHist ? "Período buscado" : "Hoje"}: ${validos.length} pedido(s) · ${brl(total)}` +
+    (lista.length !== validos.length ? ` · ${lista.length - validos.length} cancelado(s)` : "");
+  if (!lista.length){ $("listaPedidos").innerHTML = '<div class="vazio">Nenhum pedido encontrado.</div>'; return; }
+  $("listaPedidos").innerHTML = lista.map(cardPedido).join("");
+}
+function cardPedido(p){
+  const entrega = p.modalidade === "Entrega", pdv = p.origem === "balcao";
+  const lblSt = { novo: "Novo", separado: "Em separação", pronto: entrega ? "Saiu p/ entrega" : "Pronto p/ retirada",
+    entregue: pdv ? "Venda concluída" : (entrega ? "Entregue" : "Retirado"), cancelado: "Cancelado" }[p.status] || p.status;
+  const lblBtn = { novo: "▶ Em separação",
+    separado: entrega ? "🛵 Saiu para entrega + avisar" : "✅ Pronto p/ retirada + avisar cliente",
+    pronto: entrega ? "✔ Entregue" : "✔ Retirado (concluir)" }[p.status];
+  const btnProx = PROX[p.status] ? `<button class="btn ok sm" data-st="${p.id}" data-to="${PROX[p.status]}">${lblBtn}</button>` : "";
+  const btnCancel = p.status !== "cancelado" ? `<button class="btn err sm" data-cancel="${p.id}">❌ Cancelar</button>` : "";
+  const btnAvisar = temFone(p) ? `<button class="btn sm" data-avisar="${p.id}">📲 Avisar cliente</button>` : "";
+  const btnPrint = impressaoAtiva ? `<button class="btn sm" data-print="${p.id}">🖨 Reimprimir via</button>` : "";
+  return `<article class="ped ${esc(p.status)}">
+    <div class="top"><span class="num">#${esc(p.numero)} <span class="mut" style="font-weight:400;font-size:.85rem">${dataHora(p.dataHora)}</span></span>
+      <span>${pdv ? '<span class="st">🧾 Balcão</span> ' : ""}<span class="st ${esc(p.status)}">${esc(lblSt)}</span> ${(p.impresso || !impressaoAtiva) ? "" : '<span class="nao-imp">NÃO IMPRESSO</span>'}</span></div>
+    <div><b>🏬 ${esc(p.cliente?.loja || "—")}</b> · ${pdv ? "cliente" : "retira"}: <b>${esc(p.cliente?.nome)}</b>${p.cliente?.whatsapp ? " · " + esc(p.cliente.whatsapp) : ""} ·
+      <b>${entrega ? "🛵 Entrega" : "🏪 Retirada"}</b></div>
+    ${entrega ? `<div class="mut">📍 ${esc(p.endereco)}</div>` : ""}
+    <ul>${(p.itens||[]).map(i => `<li>${esc(i.qtd)}x ${esc(i.nome)}</li>`).join("")}</ul>
+    <div><b>${brl(p.total)}</b> · ${esc(p.pagamento)}${p.pagamento==="Dinheiro" ? (p.trocoPara!=null ? ` · troco p/ ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : " · sem troco") : ""}</div>
+    <div class="acoes">${btnPrint}${btnAvisar}${btnProx}${btnCancel}</div></article>`;
+}
+$("fBusca").addEventListener("input", renderPedidos);
+$("fStatus").addEventListener("change", renderPedidos);
+
+async function buscarPedidos(de, ateExclusivo){
+  const q = query(collection(db, "pedidos"),
+    where("dataHora", ">=", Timestamp.fromDate(de)), where("dataHora", "<", Timestamp.fromDate(ateExclusivo)),
+    orderBy("dataHora", "desc"));
+  const s = await getDocs(q);
+  return s.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+$("hBuscar").onclick = async () => {
+  if (!$("hDe").value) return alert("Escolha a data inicial.");
+  const de = dataInput($("hDe").value), ate = addDias(dataInput($("hAte").value || $("hDe").value), 1);
+  try {
+    $("hBuscar").disabled = true;
+    pedidosHist = await buscarPedidos(de, ate);
+    $("hVoltar").classList.remove("hidden"); renderPedidos();
+  } catch (err) { alert("Erro na busca: " + err.message); }
+  finally { $("hBuscar").disabled = false; }
+};
+$("hVoltar").onclick = () => { pedidosHist = null; $("hVoltar").classList.add("hidden"); renderPedidos(); };
+
+$("listaPedidos").addEventListener("click", async e => {
+  const pr = e.target.closest("[data-print]");
+  if (pr){ iniciarAudio(); const p = achar(pr.dataset.print); if (p) imprimir(p); return; }
+  const av = e.target.closest("[data-avisar]");
+  if (av){ const p = achar(av.dataset.avisar); if (p) avisarCliente(p, p.status); return; }
+  const ca = e.target.closest("[data-cancel]");
+  if (ca){ cancelarPedido(ca.dataset.cancel); return; }
+  const st = e.target.closest("[data-st]");
+  if (st){
+    const p = achar(st.dataset.st);
+    if (st.dataset.to === "pronto" && p && temFone(p)) avisarCliente(p, "pronto");
+    try {
+      await updateDoc(doc(db, "pedidos", st.dataset.st), { status: st.dataset.to });
+      if (p){ p.status = st.dataset.to; renderPedidos(); }
+    } catch (err) { alert("Erro ao atualizar status: " + err.message); }
+  }
+});
+
+async function cancelarPedido(id){
+  if (!confirm("Cancelar este pedido e devolver os itens ao estoque?")) return;
+  try {
+    await runTransaction(db, async tx => {
+      const ref = doc(db, "pedidos", id), ps = await tx.get(ref);
+      if (!ps.exists()) throw new Error("Pedido não encontrado.");
+      const p = ps.data();
+      if (p.status === "cancelado") throw new Error("Este pedido já foi cancelado.");
+      const itens = p.itens || [];
+      const snaps = await Promise.all(itens.map(i => tx.get(doc(db, "produtos", i.id))));
+      snaps.forEach((s, k) => {
+        if (s.exists()) tx.update(s.ref, { estoque: (Number(s.data().estoque) || 0) + Number(itens[k].qtd) });
+      });
+      tx.update(ref, { status: "cancelado", canceladoEm: serverTimestamp() });
+    });
+    const p = achar(id); if (p){ p.status = "cancelado"; renderPedidos(); }
+    const p2 = achar(id);
+    if (p2 && temFone(p) && confirm("Pedido cancelado e estoque devolvido. Avisar o cliente pelo WhatsApp?")) avisarCliente(p2, "cancelado");
+  } catch (err) { alert("Erro ao cancelar: " + err.message); }
+}
+
+/* ---------- Regras de preço (Varejo, Atacado e Pack 24) ---------- */
+const pack24Ativo = (p, q) => !!p.pack24 && q >= 24;
+const atacadoAtivo = (p, q) => Number(p.qtdAtacado) > 0 && Number(p.precoAtacado) > 0 && q >= Number(p.qtdAtacado);
+function linhaCalc(p, q){
+  const p24 = pack24Ativo(p, q);
+  const at = atacadoAtivo(p, q);
+  let unit = Number(p.precoVarejo);
+  let label = "";
+  if (p24 && Number(p.precoPack24) > 0){
+    unit = Number(p.precoPack24);
+    label = "pack 24";
+  } else if (at){
+    unit = Number(p.precoAtacado);
+    label = p24 ? "pack 24 / atacado" : "atacado";
+  }
+  const desconto = unit < Number(p.precoVarejo);
+  return {
+    unit,
+    subtotal: unit * q,
+    economia: desconto ? (Number(p.precoVarejo) - unit) * q : 0,
+    atacado: desconto,
+    label
+  };
+}
+
+/* ---------- Venda balcão (PDV) ---------- */
+let pdvCart = {};
+function pdvAdd(id, n, silent){
+  const p = produtos.find(x => x.id === id); if (!p) return;
+  const est = Number(p.estoque) || 0, atual = pdvCart[id] || 0;
+  const novo = Math.max(0, Math.min(atual + n, est));
+  if (novo === atual && n > 0) return silent ? "max" : alert("Estoque máximo atingido (" + est + " un.).");
+  if (novo <= 0) delete pdvCart[id]; else pdvCart[id] = novo;
+  renderPdv();
+  return "ok";
+}
+function pdvTotal(){
+  let total = 0, eco = 0;
+  for (const [id, q] of Object.entries(pdvCart)){
+    const p = produtos.find(x => x.id === id); if (!p) continue;
+    const l = linhaCalc(p, q); total += l.subtotal; eco += l.economia;
+  }
+  return { total, eco };
+}
+function renderPdv(){
+  for (const id of Object.keys(pdvCart)){
+    const p = produtos.find(x => x.id === id);
+    if (!p || (Number(p.estoque) || 0) <= 0) delete pdvCart[id];
+    else if (pdvCart[id] > p.estoque) pdvCart[id] = Number(p.estoque);
+  }
+  const t = $("pdvBusca").value.trim().toLowerCase();
+  const lista = produtos.filter(p => !t || String(p.nome).toLowerCase().includes(t)).slice(0, 40);
+  $("pdvLista").innerHTML = lista.map(p => {
+    const est = Number(p.estoque) || 0, rap = Number(p.qtdAtacado) > 1 ? Number(p.qtdAtacado) : 12;
+    const btn24 = (p.pack24 && rap !== 24) ? `<button class="btn sm pri" data-pdvadd="${p.id}" data-n="24" ${est<=0?"disabled":""}>+24</button>` : "";
+    const txtP24 = (p.pack24 && Number(p.precoPack24) > 0) ? ` · 24+ = ${brl(p.precoPack24)}` : "";
+    return `<div class="prod-row">
+      <div class="nm"><b>${esc(p.nome)}</b>
+        <small>${est} un. · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}${txtP24}</small></div>
+      <button class="btn sm pri" data-pdvadd="${p.id}" data-n="1" ${est<=0?"disabled":""}>+1</button>
+      <button class="btn sm pri" data-pdvadd="${p.id}" data-n="${rap}" ${est<=0?"disabled":""}>+${rap}</button>
+      ${btn24}</div>`;
+  }).join("") || '<div class="vazio">Nenhum produto.</div>';
+
+  const ids = Object.keys(pdvCart);
+  $("pdvCarrinho").innerHTML = ids.length ? ids.map(id => {
+    const p = produtos.find(x => x.id === id), q = pdvCart[id], l = linhaCalc(p, q);
+    return `<div class="linha"><div class="n"><b>${esc(p.nome)}</b>
+      <small>${q} × ${brl(l.unit)} ${l.atacado ? `<span class="tag-atac">· ${esc(l.label)}</span>` : ""}</small></div>
+      <div style="text-align:right"><b>${brl(l.subtotal)}</b>
+        <div class="ctrl" style="justify-content:flex-end;margin-top:4px">
+          <button class="btn sm" data-pdvadd="${id}" data-n="-1">−</button>
+          <button class="btn sm" data-pdvadd="${id}" data-n="1">+</button>
+          <button class="btn sm err" data-pdvrm="${id}">✕</button></div></div></div>`;
+  }).join("") : '<div class="mut">Nenhum item na venda.</div>';
+  const { total, eco } = pdvTotal();
+  $("pdvTotais").innerHTML = `<div class="tot g"><span>Total</span><span>${brl(total)}</span></div>` +
+    (eco > 0 ? `<div class="mut">Economia aplicada: ${brl(eco)}</div>` : "");
+  const pag = $("pdvPag").value;
+  const din = pag === "Dinheiro";
+  const fiado = pag === "Fiado";
+  $("pdvBoxRec").classList.toggle("hidden", !din);
+  $("pdvBoxFiado").classList.toggle("hidden", !fiado);
+  const rec = Number($("pdvRec").value) || 0;
+  $("pdvTroco").textContent = din && rec > 0 ? (rec >= total ? `Troco: ${brl(rec - total)}` : `Faltam ${brl(total - rec)}`) : "";
+  $("pdvFinalizar").disabled = ids.length === 0;
+}
+$("pdvBusca").addEventListener("input", renderPdv);
+$("pdvPag").addEventListener("change", renderPdv);
+$("pdvRec").addEventListener("input", renderPdv);
+$("aba-pdv").addEventListener("click", e => {
+  const a = e.target.closest("[data-pdvadd]");
+  if (a) return pdvAdd(a.dataset.pdvadd, parseInt(a.dataset.n, 10));
+  const r = e.target.closest("[data-pdvrm]");
+  if (r){ delete pdvCart[r.dataset.pdvrm]; renderPdv(); }
+});
+$("pdvFinalizar").onclick = async () => {
+  const ids = Object.keys(pdvCart); if (!ids.length) return;
+  const pag = $("pdvPag").value, rec = Number($("pdvRec").value) || 0;
+  const cliDigitado = $("pdvCliente").value.trim();
+  if (pag === "Fiado" && cliDigitado.length < 2){
+    return alert("Para venda no Fiado / A prazo, informe o nome do cliente ou estabelecimento.");
+  }
+  const nomeCli = cliDigitado || "Cliente balcão";
+  const venc = $("pdvVenc").value || "";
+  const obs = $("pdvObs").value.trim();
+  const qtds = { ...pdvCart };
+  const btn = $("pdvFinalizar"); btn.disabled = true;
+  try {
+    const numero = String(Date.now()).slice(-6);
+    await runTransaction(db, async tx => {
+      const snaps = await Promise.all(ids.map(id => tx.get(doc(db, "produtos", id))));
+      const itens = []; let subtotal = 0, economia = 0;
+      snaps.forEach((s, i) => {
+        const q = qtds[ids[i]];
+        if (!s.exists()) throw new Error("Produto removido. Atualize a tela.");
+        const p = { id: s.id, ...s.data() };
+        if ((Number(p.estoque) || 0) < q) throw new Error(`Estoque insuficiente de "${p.nome}" (restam ${p.estoque || 0}).`);
+        const l = linhaCalc(p, q);
+        subtotal += l.subtotal; economia += l.economia;
+        itens.push({ id: p.id, nome: p.nome, qtd: q, precoUnit: l.unit, subtotal: l.subtotal, atacado: l.atacado });
+      });
+      if (pag === "Dinheiro" && rec > 0 && rec < subtotal) throw new Error("O valor recebido é menor que o total.");
+      snaps.forEach((s, i) => tx.update(s.ref, { estoque: (Number(s.data().estoque) || 0) - qtds[ids[i]] }));
+      
+      tx.set(doc(collection(db, "pedidos")), {
+        numero, cliente: { loja: pag === "Fiado" ? nomeCli : "Venda balcão", nome: nomeCli, whatsapp: "" },
+        modalidade: "Retirada", endereco: null, itens, subtotal, taxaEntrega: 0, total: subtotal, economia,
+        pagamento: pag, trocoPara: (pag === "Dinheiro" && rec > 0) ? rec : null,
+        trocoValor: (pag === "Dinheiro" && rec > 0) ? Math.round((rec - subtotal) * 100) / 100 : null,
+        status: "entregue", impresso: true, origem: "balcao", dataHora: serverTimestamp()
+      });
+
+      if (pag === "Fiado"){
+        tx.set(doc(collection(db, "contas_receber")), {
+          pedidoNumero: numero,
+          cliente: nomeCli,
+          telefone: obs.replace(/\D/g, "").length >= 10 ? obs : "",
+          obs,
+          vencimento: venc,
+          valorTotal: subtotal,
+          valorPago: 0,
+          descricao: itens.map(i => `${i.qtd}x ${i.nome}`).join(", "),
+          status: "pendente",
+          dataISO: hojeISO(),
+          criadoEm: serverTimestamp()
+        });
+      }
+    });
+    pdvCart = {}; $("pdvCliente").value = ""; $("pdvRec").value = ""; $("pdvVenc").value = ""; $("pdvObs").value = "";
+    renderPdv();
+    alert(pag === "Fiado"
+      ? `Venda #${numero} lançada em Contas a Receber (${nomeCli})!`
+      : `Venda #${numero} registrada e estoque atualizado.`);
+  } catch (err) { alert("Erro: " + err.message); }
+  finally { btn.disabled = Object.keys(pdvCart).length === 0; }
+};
+
+/* ---------- Contas a Receber (Fiado) ---------- */
+function renderFiado(){
+  const pendentes = contasReceber.filter(c => c.status !== "pago");
+  const totalAberto = pendentes.reduce((s, c) => s + Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0)), 0);
+  $("fiadoTotalAberto").textContent = brl(totalAberto);
+  $("fiadoQtdAberto").textContent = pendentes.length;
+  $("badgeFiado").textContent = pendentes.length;
+  $("badgeFiado").classList.toggle("hidden", pendentes.length === 0);
+
+  const busca = $("fiadoBusca").value.trim().toLowerCase();
+  const filtro = $("fiadoFiltro").value;
+  const hoje = hojeISO();
+
+  const lista = contasReceber.filter(c => {
+    if (filtro === "pendente" && c.status === "pago") return false;
+    if (filtro === "pago" && c.status !== "pago") return false;
+    if (!busca) return true;
+    return [c.cliente, c.descricao, c.obs, c.pedidoNumero].join(" ").toLowerCase().includes(busca);
+  });
+
+  if (!lista.length){
+    $("listaFiado").innerHTML = '<div class="vazio">Nenhuma conta encontrada neste filtro.</div>';
+    return;
+  }
+
+  $("listaFiado").innerHTML = lista.map(c => {
+    const pago = c.status === "pago";
+    const total = Number(c.valorTotal) || 0;
+    const jaPago = Number(c.valorPago) || 0;
+    const restante = Math.max(0, total - jaPago);
+    const atrasado = !pago && c.vencimento && c.vencimento < hoje;
+    return `<div class="fiado-card ${pago ? "pago" : ""}">
+      <div class="top" style="margin-bottom:4px">
+        <b>📒 ${esc(c.cliente)} ${c.pedidoNumero ? `<span class="mut" style="font-weight:400">(#${esc(c.pedidoNumero)})</span>` : ""}</b>
+        <span class="st ${pago ? "entregue" : (atrasado ? "cancelado" : "novo")}">${pago ? "Quitado" : (atrasado ? "Vencido" : "Em aberto")}</span>
+      </div>
+      <div class="mut" style="font-size:.85rem;margin-bottom:6px">${esc(c.descricao || "Lançamento avulso")}</div>
+      ${c.obs ? `<div class="mut" style="font-size:.8rem;margin-bottom:4px">📝 ${esc(c.obs)}</div>` : ""}
+      <div style="font-size:.9rem">
+        Total: <b>${brl(total)}</b>
+        ${jaPago > 0 && !pago ? ` · Pago: <span style="color:var(--ok)">${brl(jaPago)}</span> · Resta: <b style="color:#f59e0b">${brl(restante)}</b>` : ""}
+        ${c.vencimento ? ` · Venc.: <b>${fmtDataBR(c.vencimento)}</b>` : ""}
+      </div>
+      <div class="acoes" style="margin-top:10px">
+        ${!pago ? `<button class="btn ok sm" data-fquitar="${c.id}">✔ Quitar (${brl(restante)})</button>
+                   <button class="btn sm" data-fabater="${c.id}">💵 Abater valor</button>` : ""}
+        <button class="btn sm" data-fzap="${c.id}">📲 Cobrar / Comprovante</button>
+        ${ehMaster ? `<button class="btn sm err" data-fdel="${c.id}">🗑</button>` : ""}
+      </div>
+    </div>`;
+  }).join("");
+}
+$("fiadoBusca").addEventListener("input", renderFiado);
+$("fiadoFiltro").addEventListener("change", renderFiado);
+
+$("formFiadoAvulso").addEventListener("submit", async e => {
+  e.preventDefault();
+  const cliente = $("faCliente").value.trim();
+  const tel = $("faTel").value.trim();
+  const valor = Number($("faValor").value) || 0;
+  const venc = $("faVenc").value || "";
+  const desc = $("faDesc").value.trim();
+  if (!cliente || valor <= 0) return;
+  try {
+    await addDoc(collection(db, "contas_receber"), {
+      pedidoNumero: "",
+      cliente,
+      telefone: tel,
+      obs: tel,
+      vencimento: venc,
+      valorTotal: valor,
+      valorPago: 0,
+      descricao: desc,
+      status: "pendente",
+      dataISO: hojeISO(),
+      criadoEm: serverTimestamp()
+    });
+    $("formFiadoAvulso").reset();
+    toast("✅ Conta a receber lançada!");
+  } catch (err) { alert("Erro ao lançar conta: " + err.message); }
+});
+
+$("listaFiado").addEventListener("click", async e => {
+  const qBtn = e.target.closest("[data-fquitar]");
+  if (qBtn){
+    const c = contasReceber.find(x => x.id === qBtn.dataset.fquitar); if (!c) return;
+    const restante = Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0));
+    if (!confirm(`Confirmar recebimento de ${brl(restante)} de "${c.cliente}"?`)) return;
+    const forma = prompt("Recebido em qual forma? (Dinheiro, Pix ou Cartão)", "Pix") || "Pix";
+    try {
+      await updateDoc(doc(db, "contas_receber", c.id), {
+        valorPago: Number(c.valorTotal) || 0,
+        status: "pago",
+        quitadoEm: serverTimestamp(),
+        quitadoDataISO: hojeISO(),
+        quitadoForma: forma.trim()
+      });
+      toast("✅ Conta quitada!");
+    } catch (err) { alert("Erro: " + err.message); }
+    return;
+  }
+
+  const abBtn = e.target.closest("[data-fabater]");
+  if (abBtn){
+    const c = contasReceber.find(x => x.id === abBtn.dataset.fabater); if (!c) return;
+    const total = Number(c.valorTotal) || 0, jaPago = Number(c.valorPago) || 0, restante = Math.max(0, total - jaPago);
+    const vStr = prompt(`Valor a abater de "${c.cliente}" (Resta ${brl(restante)}):`);
+    if (!vStr) return;
+    const val = Number(vStr.replace(",", "."));
+    if (isNaN(val) || val <= 0 || val > restante) return alert("Informe um valor válido até " + brl(restante));
+    const forma = prompt("Recebido em qual forma? (Dinheiro, Pix ou Cartão)", "Dinheiro") || "Dinheiro";
+    const novoPago = Math.round((jaPago + val) * 100) / 100;
+    const quitou = novoPago >= total;
+    try {
+      await updateDoc(doc(db, "contas_receber", c.id), {
+        valorPago: novoPago,
+        status: quitou ? "pago" : "pendente",
+        ultimoAbateValor: val,
+        ultimoAbateDataISO: hojeISO(),
+        ultimoAbateForma: forma.trim(),
+        ...(quitou ? { quitadoEm: serverTimestamp(), quitadoDataISO: hojeISO(), quitadoForma: forma.trim() } : {})
+      });
+      toast(quitou ? "✅ Conta quitada!" : `✅ Abatido ${brl(val)}!`);
+    } catch (err) { alert("Erro: " + err.message); }
+    return;
+  }
+
+  const zBtn = e.target.closest("[data-fzap]");
+  if (zBtn){
+    const c = contasReceber.find(x => x.id === zBtn.dataset.fzap); if (!c) return;
+    const restante = Math.max(0, (Number(c.valorTotal) || 0) - (Number(c.valorPago) || 0));
+    const msg = c.status === "pago"
+      ? `Olá, *${c.cliente}*! Confirmamos o pagamento de *${brl(c.valorTotal)}* referente a: ${c.descricao}. Obrigado! — *${NOME_LOJA}*`
+      : `Olá, *${c.cliente}*! Passando para lembrar do saldo em aberto de *${brl(restante)}* na *${NOME_LOJA}*.
+📋 *Itens:* ${c.descricao}${c.vencimento ? `
+📅 *Vencimento:* ${fmtDataBR(c.vencimento)}` : ""}`;
+    const dig = String(c.telefone || c.obs || "").replace(/\D/g, "");
+    const url = dig.length >= 10
+      ? `https://wa.me/${foneZap(dig)}?text=${encodeURIComponent(msg)}`
+      : `https://wa.me/?text=${encodeURIComponent(msg)}`;
+    window.open(url, "_blank");
+    return;
+  }
+
+  const dBtn = e.target.closest("[data-fdel]");
+  if (dBtn){
+    const c = contasReceber.find(x => x.id === dBtn.dataset.fdel);
+    if (confirm(`Excluir lançamento de "${c?.cliente}"?`)) await deleteDoc(doc(db, "contas_receber", dBtn.dataset.fdel));
+  }
+});
+
+/* ---------- Alerta de estoque mínimo ---------- */
+let abaixoAntes = null;
+const baixos = () => produtos.filter(p => Number(p.estoqueMinimo) > 0 && Number(p.estoque) <= Number(p.estoqueMinimo));
+function renderAlerta(){
+  const b = baixos(), ids = new Set(b.map(p => p.id));
+  if (abaixoAntes && b.some(p => !abaixoAntes.has(p.id))) beep();
+  abaixoAntes = ids;
+  const el = $("alertaEstoque");
+  if (!b.length){ el.classList.add("hidden"); return; }
+  el.classList.remove("hidden");
+  el.innerHTML = `<b>⚠️ Hora de repor estoque (${b.length})</b><ul>` +
+    b.map(p => `<li>${esc(p.nome)}: <b>${Number(p.estoque) || 0} un.</b> (mínimo ${p.estoqueMinimo})</li>`).join("") +
+    `</ul><button class="btn sm" id="btnListaRepor">📲 Enviar lista pelo WhatsApp</button>`;
+}
+$("alertaEstoque").addEventListener("click", e => {
+  if (!e.target.closest("#btnListaRepor")) return;
+  const txt = `*Reposição de estoque — ${NOME_LOJA}*
+` + baixos().map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("
+");
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+});
+
+/* ---------- Aba Produtos ---------- */
+$("pPack24").addEventListener("change", () => $("boxPrecoPack24").classList.toggle("hidden", !$("pPack24").checked));
+
+function renderProdutos(){
+  const f = $("filtroProd").value.trim().toLowerCase();
+  const lista = produtos.filter(p => !f || String(p.nome).toLowerCase().includes(f));
+  if (!lista.length){ $("listaProdutos").innerHTML = '<div class="vazio">Nenhum produto.</div>'; return; }
+  $("listaProdutos").innerHTML = lista.map(p => {
+    const e = Number(p.estoque) || 0, min = Number(p.estoqueMinimo) || 0;
+    const cls = e <= 0 ? "est-zero" : ((min > 0 && e <= min) ? "est-baixo" : "est-ok");
+    const p24Info = p.pack24 ? ` · 📦 Pack 24${Number(p.precoPack24) > 0 ? ` (${brl(p.precoPack24)})` : ""}` : "";
+    return `<div class="prod-row">
+      <div class="nm"><b>${esc(p.nome)}</b>${p.destaque ? " ⭐" : ""}${p.selo ? ` <span class="st">${esc(p.selo)}</span>` : ""}
+        <small>${esc(p.categoria)} · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · atacado ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}${p24Info}</small></div>
+      <span class="${cls}">${e} un.${min > 0 ? ` <small class="mut">(mín ${min})</small>` : ""}</span>
+      <button class="btn sm" data-inc="${p.id}" data-n="12">+12</button>
+      <button class="btn sm" data-inc="${p.id}" data-n="24">+24</button>
+      <input class="qt" type="number" min="0" step="1" placeholder="Definir" id="set-${p.id}">
+      <button class="btn sm" data-set="${p.id}">OK</button>
+      ${ehMaster ? `<button class="btn sm" data-edit="${p.id}">✏️</button>
+      <button class="btn sm err" data-del="${p.id}">🗑</button>` : ""}</div>`;
+  }).join("");
+}
+$("filtroProd").addEventListener("input", renderProdutos);
+$("listaProdutos").addEventListener("click", async e => {
+  const t = e.target.closest("button"); if (!t) return;
+  try {
+    if (t.dataset.inc) await updateDoc(doc(db, "produtos", t.dataset.inc), { estoque: increment(Number(t.dataset.n)) });
+    else if (t.dataset.set){
+      const v = parseInt($("set-" + t.dataset.set).value, 10);
+      if (isNaN(v) || v < 0) return alert("Informe uma quantidade válida.");
+      await updateDoc(doc(db, "produtos", t.dataset.set), { estoque: v });
+    }
+    else if (t.dataset.edit) editar(t.dataset.edit);
+    else if (t.dataset.del){
+      const p = produtos.find(x => x.id === t.dataset.del);
+      if (confirm(`Excluir "${p?.nome}"?`)) await deleteDoc(doc(db, "produtos", t.dataset.del));
+    }
+  } catch (err) { alert("Erro: " + err.message); }
+});
+function editar(id){
+  const p = produtos.find(x => x.id === id); if (!p) return;
+  $("pId").value = id; $("pNome").value = p.nome || ""; $("pCod").value = p.codigoBarras || ""; $("pCat").value = p.categoria || "Cervejas";
+  $("pEst").value = p.estoque ?? 0; $("pMin").value = p.estoqueMinimo ?? 0; $("pVar").value = p.precoVarejo ?? "";
+  $("pQtdAt").value = p.qtdAtacado ?? 0; $("pPrAt").value = p.precoAtacado ?? ""; $("pImg").value = p.imagemUrl || "";
+  $("pPack24").checked = !!p.pack24;
+  $("pPrPack24").value = p.precoPack24 || "";
+  $("boxPrecoPack24").classList.toggle("hidden", !p.pack24);
+  $("pSelo").value = p.selo || ""; $("pDestaque").checked = !!p.destaque;
+  $("tituloForm").textContent = "✏️ Editar produto"; $("acordProd").open = true; $("cancelarEdicao").classList.remove("hidden");
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function limparForm(){
+  $("formProd").reset(); $("pId").value = "";
+  $("boxPrecoPack24").classList.add("hidden");
+  $("tituloForm").textContent = "➕ Cadastrar produto"; $("acordProd").open = false; $("cancelarEdicao").classList.add("hidden");
+}
+$("cancelarEdicao").onclick = limparForm;
+$("formProd").addEventListener("submit", async e => {
+  e.preventDefault();
+  const pack24 = $("pPack24").checked;
+  const dados = {
+    nome: $("pNome").value.trim(), categoria: $("pCat").value,
+    codigoBarras: $("pCod").value.replace(/\D/g, ""),
+    estoque: parseInt($("pEst").value, 10) || 0,
+    estoqueMinimo: parseInt($("pMin").value, 10) || 0,
+    precoVarejo: Number($("pVar").value) || 0,
+    qtdAtacado: parseInt($("pQtdAt").value, 10) || 0,
+    precoAtacado: Number($("pPrAt").value) || 0,
+    pack24,
+    precoPack24: pack24 ? (Number($("pPrPack24").value) || 0) : 0,
+    selo: $("pSelo").value, destaque: $("pDestaque").checked,
+    imagemUrl: $("pImg").value.trim()
+  };
+  if (dados.codigoBarras){
+    const outro = produtos.find(x => norm(x.codigoBarras) === norm(dados.codigoBarras) && x.id !== $("pId").value);
+    if (outro) return alert(`Este código de barras já está cadastrado em "${outro.nome}".`);
+  }
+  if (dados.qtdAtacado > 0 && dados.precoAtacado <= 0) return alert("Informe o preço de atacado ou zere a quantidade de atacado.");
+  try {
+    const id = $("pId").value;
+    if (id) await setDoc(doc(db, "produtos", id), dados);
+    else await addDoc(collection(db, "produtos"), dados);
+    limparForm();
+  } catch (err) { alert("Erro ao salvar: " + err.message); }
+});
+
+/* ---------- Fechamento de Caixa ---------- */
+function calcularDadosCaixaHoje(){
+  const validos = pedidos.filter(p => p.status !== "cancelado");
+  let vDinheiro = 0, vPix = 0, vCartao = 0, vFiado = 0;
+  validos.forEach(p => {
+    const val = Number(p.total) || 0;
+    if (p.pagamento === "Dinheiro") vDinheiro += val;
+    else if (p.pagamento === "Pix") vPix += val;
+    else if (p.pagamento === "Cartão") vCartao += val;
+    else if (p.pagamento === "Fiado") vFiado += val;
+  });
+
+  // Recebimentos de fiado feitos hoje
+  const hoje = hojeISO();
+  let recFiadoDin = 0, recFiadoOutros = 0;
+  contasReceber.forEach(c => {
+    if (c.quitadoDataISO === hoje && c.status === "pago"){
+      const val = Number(c.valorTotal) || 0;
+      if ((c.quitadoForma || "").toLowerCase().includes("dinheiro")) recFiadoDin += val;
+      else recFiadoOutros += val;
+    } else if (c.ultimoAbateDataISO === hoje && c.status !== "pago"){
+      const val = Number(c.ultimoAbateValor) || 0;
+      if ((c.ultimoAbateForma || "").toLowerCase().includes("dinheiro")) recFiadoDin += val;
+      else recFiadoOutros += val;
+    }
+  });
+
+  const fundo = Number($("cxFundo").value) || 0;
+  const sangrias = Number($("cxSangria").value) || 0;
+  const suprimentos = Number($("cxSuprimento").value) || 0;
+  const contado = Number($("cxContado").value) || 0;
+  const esperadoGaveta = Math.round((fundo + vDinheiro + recFiadoDin + suprimentos - sangrias) * 100) / 100;
+  const diferenca = Math.round((contado - esperadoGaveta) * 100) / 100;
+  const totalVendas = Math.round((vDinheiro + vPix + vCartao + vFiado) * 100) / 100;
+
+  return {
+    qtdPedidos: validos.length,
+    vDinheiro, vPix, vCartao, vFiado,
+    recFiadoDin, recFiadoOutros,
+    fundo, sangrias, suprimentos, contado,
+    esperadoGaveta, diferenca, totalVendas
+  };
+}
+
+function renderFechamentoCaixa(){
+  const d = calcularDadosCaixaHoje();
+  const corDif = d.diferenca === 0 ? "var(--ok)" : (d.diferenca > 0 ? "#38bdf8" : "var(--err)");
+  const txtDif = d.diferenca === 0 ? "Bateu exato" : (d.diferenca > 0 ? `Sobra de ${brl(d.diferenca)}` : `Falta de ${brl(Math.abs(d.diferenca))}`);
+  $("cxResumo").innerHTML = `
+    <div class="linha"><span>💵 Vendas em Dinheiro</span><b>${brl(d.vDinheiro)}</b></div>
+    <div class="linha"><span>💠 Vendas em Pix</span><b>${brl(d.vPix)}</b></div>
+    <div class="linha"><span>💳 Vendas em Cartão</span><b>${brl(d.vCartao)}</b></div>
+    <div class="linha"><span>📒 Vendas no Fiado (A prazo)</span><b>${brl(d.vFiado)}</b></div>
+    ${(d.recFiadoDin + d.recFiadoOutros) > 0 ? `<div class="linha"><span>📥 Fiados recebidos hoje</span><b>${brl(d.recFiadoDin + d.recFiadoOutros)}</b></div>` : ""}
+    <div class="tot" style="border-top:1px solid var(--line);margin-top:6px;padding-top:6px"><span>Faturamento Total (${d.qtdPedidos} ped.)</span><b>${brl(d.totalVendas)}</b></div>
+    <div class="tot g" style="margin-top:6px"><span>💰 Esperado na gaveta (Dinheiro)</span><span>${brl(d.esperadoGaveta)}</span></div>
+    ${$("cxContado").value !== "" ? `<div class="linha" style="margin-top:4px"><span>Diferença de caixa</span><b style="color:${corDif}">${txtDif}</b></div>` : ""}
+  `;
+}
+["cxFundo", "cxSangria", "cxSuprimento", "cxContado"].forEach(id => $(id).addEventListener("input", renderFechamentoCaixa));
+
+$("cxSalvar").onclick = async () => {
+  const d = calcularDadosCaixaHoje();
+  const dataId = hojeISO();
+  if (!confirm(`Confirmar fechamento de caixa do dia ${fmtDataBR(dataId)}?
+Esperado na gaveta: ${brl(d.esperadoGaveta)}`)) return;
+  try {
+    await setDoc(doc(db, "fechamentos_caixa", dataId), {
+      data: dataId,
+      fundoTroco: d.fundo,
+      sangrias: d.sangrias,
+      suprimentos: d.suprimentos,
+      dinheiroContado: d.contado,
+      esperadoGaveta: d.esperadoGaveta,
+      diferenca: d.diferenca,
+      vendasDinheiro: d.vDinheiro,
+      vendasPix: d.vPix,
+      vendasCartao: d.vCartao,
+      vendasFiado: d.vFiado,
+      totalVendas: d.totalVendas,
+      qtdPedidos: d.qtdPedidos,
+      obs: $("cxObs").value.trim(),
+      fechadoPor: userEmailAtual,
+      fechadoEm: serverTimestamp()
+    });
+    toast("✅ Caixa fechado e salvo com sucesso!");
+  } catch (err) { alert("Erro ao salvar fechamento: " + err.message); }
+};
+
+$("cxImprimir").onclick = async () => {
+  const d = calcularDadosCaixaHoje();
+  const agora = new Date();
+  $("area-impressao").innerHTML = `
+    <div class="loja">${esc(NOME_LOJA)}</div>
+    <div class="via">*** FECHAMENTO DE CAIXA ***</div>
+    <div class="c sm">${agora.toLocaleDateString("pt-BR")} ${agora.toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}</div>
+    <div class="c sm">Operador: ${esc(userEmailAtual)}</div>
+    <div class="sep"></div>
+    <div class="row sm"><span>Pedidos válidos</span><span>${d.qtdPedidos}</span></div>
+    <div class="row sm"><span>Vendas Dinheiro</span><span>${brl(d.vDinheiro)}</span></div>
+    <div class="row sm"><span>Vendas Pix</span><span>${brl(d.vPix)}</span></div>
+    <div class="row sm"><span>Vendas Cartão</span><span>${brl(d.vCartao)}</span></div>
+    <div class="row sm"><span>Vendas Fiado</span><span>${brl(d.vFiado)}</span></div>
+    <div class="row lg"><span>FATURAMENTO</span><span>${brl(d.totalVendas)}</span></div>
+    <div class="sep"></div>
+    <div class="row sm"><span>(+) Fundo de troco</span><span>${brl(d.fundo)}</span></div>
+    <div class="row sm"><span>(+) Vendas Dinheiro</span><span>${brl(d.vDinheiro)}</span></div>
+    ${d.recFiadoDin > 0 ? `<div class="row sm"><span>(+) Fiado rec. Dinheiro</span><span>${brl(d.recFiadoDin)}</span></div>` : ""}
+    ${d.suprimentos > 0 ? `<div class="row sm"><span>(+) Suprimentos</span><span>${brl(d.suprimentos)}</span></div>` : ""}
+    ${d.sangrias > 0 ? `<div class="row sm"><span>(-) Sangrias</span><span>${brl(d.sangrias)}</span></div>` : ""}
+    <div class="row lg"><span>ESPERADO GAVETA</span><span>${brl(d.esperadoGaveta)}</span></div>
+    <div class="row sm"><span>Contado gaveta</span><span>${brl(d.contado)}</span></div>
+    <div class="row lg"><span>DIFERENÇA</span><span>${brl(d.diferenca)}</span></div>
+    ${$("cxObs").value.trim() ? `<div class="sep"></div><div class="sm">Obs: ${esc($("cxObs").value.trim())}</div>` : ""}
+    <div class="sep"></div>
+    <div class="c sm">Assinatura: ____________________</div>
+  `;
+  await new Promise(r => setTimeout(r, 200));
+  window.print();
+};
+
+function renderHistoricoCaixas(){
+  if (!caixasHist.length){
+    $("cxHistorico").innerHTML = '<div class="mut">Nenhum fechamento salvo ainda.</div>';
+    return;
+  }
+  $("cxHistorico").innerHTML = caixasHist.slice(0, 30).map(c => {
+    const dif = Number(c.diferenca) || 0;
+    const cor = dif === 0 ? "var(--ok)" : (dif > 0 ? "#38bdf8" : "var(--err)");
+    return `<div class="linha" style="align-items:flex-start">
+      <div>
+        <b>📅 ${fmtDataBR(c.data || c.id)}</b> · <small class="mut">${c.qtdPedidos || 0} ped. · por ${esc(c.fechadoPor || "—")}</small>
+        <div class="mut" style="font-size:.8rem">Gaveta esp.: ${brl(c.esperadoGaveta)} · Contado: ${brl(c.dinheiroContado)} · Dif.: <b style="color:${cor}">${brl(dif)}</b></div>
+      </div>
+      <b>${brl(c.totalVendas)}</b>
+    </div>`;
+  }).join("");
+}
+
+/* ---------- Relatórios, CSV e backup ---------- */
+let relPedidos = [];
+function periodoRel(){
+  const v = $("rPeriodo").value, hoje = hojeInicio();
+  if (v === "hoje") return [hoje, addDias(hoje, 1)];
+  if (v === "7") return [addDias(hoje, -6), addDias(hoje, 1)];
+  if (v === "30") return [addDias(hoje, -29), addDias(hoje, 1)];
+  if (v === "mes") return [new Date(hoje.getFullYear(), hoje.getMonth(), 1), addDias(hoje, 1)];
+  if (!$("rDe").value) throw new Error("Escolha a data inicial.");
+  return [dataInput($("rDe").value), addDias(dataInput($("rAte").value || $("rDe").value), 1)];
+}
+$("rPeriodo").addEventListener("change", () => $("rCustom").classList.toggle("hidden", $("rPeriodo").value !== "custom"));
+$("rGerar").onclick = async () => {
+  try {
+    const [de, ate] = periodoRel();
+    $("relResultado").textContent = "Carregando...";
+    relPedidos = await buscarPedidos(de, ate);
+    renderRelatorio();
+  } catch (err) { $("relResultado").innerHTML = `<div class="msg-err">${esc(err.message)}</div>`; }
+};
+function renderRelatorio(){
+  const ok = relPedidos.filter(p => p.status !== "cancelado");
+  const canc = relPedidos.length - ok.length;
+  const fat = ok.reduce((s, p) => s + (p.total || 0), 0);
+  const eco = ok.reduce((s, p) => s + (p.economia || 0), 0);
+  const porPag = {}, porOrig = { Site: 0, Balcão: 0 }, prod = {};
+  ok.forEach(p => {
+    porPag[p.pagamento] = (porPag[p.pagamento] || 0) + (p.total || 0);
+    porOrig[p.origem === "balcao" ? "Balcão" : "Site"] += p.total || 0;
+    (p.itens || []).forEach(i => {
+      const x = prod[i.nome] || (prod[i.nome] = { qtd: 0, valor: 0 });
+      x.qtd += Number(i.qtd) || 0; x.valor += Number(i.subtotal) || 0;
+    });
+  });
+  const top = Object.entries(prod).sort((a, b) => b[1].valor - a[1].valor).slice(0, 15);
+  $("relResultado").innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><small>Faturamento</small><b>${brl(fat)}</b></div>
+      <div class="kpi"><small>Pedidos</small><b>${ok.length}</b></div>
+      <div class="kpi"><small>Ticket médio</small><b>${brl(ok.length ? fat / ok.length : 0)}</b></div>
+      <div class="kpi"><small>Economia dada (atacado)</small><b>${brl(eco)}</b></div>
+    </div>
+    <div class="mut" style="margin:6px 0">${canc} pedido(s) cancelado(s) fora da conta.</div>
+    <h3 style="margin:12px 0 6px">Por forma de pagamento</h3>
+    ${Object.entries(porPag).map(([k, v]) => `<div class="linha"><span>${esc(k)}</span><b>${brl(v)}</b></div>`).join("") || '<div class="mut">—</div>'}
+    <h3 style="margin:12px 0 6px">Por origem</h3>
+    ${Object.entries(porOrig).map(([k, v]) => `<div class="linha"><span>${esc(k)}</span><b>${brl(v)}</b></div>`).join("")}
+    <h3 style="margin:12px 0 6px">Produtos mais vendidos (por valor)</h3>
+    ${top.map(([n, x], i) => `<div class="linha"><span>${i + 1}. ${esc(n)}</span><span><b>${x.qtd} un.</b> · ${brl(x.valor)}</span></div>`).join("") || '<div class="mut">—</div>'}`;
+}
+function baixar(nome, texto, tipo){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([texto], { type: tipo }));
+  a.download = nome; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$("rCsv").onclick = () => {
+  if (!relPedidos.length) return alert('Gere o relatório primeiro (botão "Gerar relatório").');
+  const c = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const linhas = [["Nº","Data/hora","Origem","Status","Loja","Quem retira","Telefone","Itens","Total","Economia","Pagamento"].map(c).join(";")];
+  relPedidos.forEach(p => linhas.push([
+    p.numero, p.dataHora?.toDate ? p.dataHora.toDate().toLocaleString("pt-BR") : "", p.origem === "balcao" ? "Balcão" : "Site",
+    p.status, p.cliente?.loja, p.cliente?.nome, p.cliente?.whatsapp,
+    (p.itens || []).map(i => `${i.qtd}x ${i.nome}`).join(" | "),
+    String(Number(p.total || 0).toFixed(2)).replace(".", ","), String(Number(p.economia || 0).toFixed(2)).replace(".", ","), p.pagamento
+  ].map(c).join(";")));
+  baixar(`pedidos-${new Date().toISOString().slice(0, 10)}.csv`, "﻿" + linhas.join("
+"), "text/csv;charset=utf-8");
+};
+function conv(v){
+  if (v && typeof v.toDate === "function") return v.toDate().toISOString();
+  if (Array.isArray(v)) return v.map(conv);
+  if (v && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, conv(x)]));
+  return v;
+}
+$("rBackup").onclick = async () => {
+  if (!confirm("Gerar backup completo? Isso lê produtos, pedidos, contas a receber e caixas.")) return;
+  try {
+    const out = { geradoEm: new Date().toISOString(), produtos: [], pedidos: [], contas_receber: [], fechamentos_caixa: [], config: [] };
+    for (const nome of ["produtos", "pedidos", "contas_receber", "fechamentos_caixa", "config"]){
+      const s = await getDocs(collection(db, nome));
+      out[nome] = s.docs.map(d => ({ id: d.id, ...conv(d.data()) }));
+    }
+    baixar(`backup-grassibeer-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(out, null, 2), "application/json");
+  } catch (err) { alert("Erro no backup: " + err.message); }
+};
+
+/* ---------- Equipe (somente login mestre) ---------- */
+function renderEquipe(lista){
+  lista.sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
+  $("listaEquipe").innerHTML = lista.length ? lista.map(u => `<div class="prod-row">
+    <div class="nm"><b>${esc(u.nome)}</b><small>${esc(u.email)}</small></div>
+    <button class="btn sm" data-reset="${esc(u.email)}">✉️ Redefinir senha</button>
+    <button class="btn sm err" data-rem="${esc(u.email)}">Remover acesso</button></div>`).join("")
+    : '<div class="vazio">Nenhum usuário da equipe ainda.</div>';
+}
+$("formEquipe").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!ehMaster) return;
+  const nome = $("eNome").value.trim(), email = $("eEmail").value.trim().toLowerCase(), senha = $("eSenha").value;
+  const er = $("eErro"); er.classList.add("hidden");
+  const salvarAcesso = () => setDoc(doc(db, "equipe", email), { nome, email, criadoEm: serverTimestamp() });
+  try {
+    await createUserWithEmailAndPassword(authSec, email, senha);
+    await signOut(authSec);
+    await salvarAcesso();
+    $("formEquipe").reset(); alert("Usuário criado! Passe o e-mail e a senha para ele.");
+  } catch (err) {
+    try { await signOut(authSec); } catch {}
+    if (err.code === "auth/email-already-in-use"){
+      if (confirm("Este e-mail já tem conta. Liberar o acesso ao balcão mesmo assim? (a senha continua a que ele já tem)")){
+        try { await salvarAcesso(); $("formEquipe").reset(); } catch (e2) { er.textContent = e2.message; er.classList.remove("hidden"); }
+      }
+      return;
+    }
+    const msg = {
+      "auth/weak-password": "Senha fraca: use pelo menos 6 caracteres.",
+      "auth/invalid-email": "E-mail inválido.",
+      "auth/operation-not-allowed": "O cadastro está desativado no Firebase (Authentication > Configurações > Ações do usuário > permitir criação de contas).",
+      "auth/admin-restricted-operation": "O cadastro está desativado no Firebase (Authentication > Configurações > Ações do usuário > permitir criação de contas)."
+    }[err.code] || ("Erro: " + (err.code || err.message));
+    er.textContent = msg; er.classList.remove("hidden");
+  }
+});
+$("listaEquipe").addEventListener("click", async e => {
+  const r = e.target.closest("[data-reset]");
+  if (r){
+    try { await sendPasswordResetEmail(auth, r.dataset.reset); alert("E-mail de redefinição enviado (só chega se o e-mail for real)."); }
+    catch (err) { alert("Erro: " + (err.code || err.message)); }
+    return;
+  }
+  const d = e.target.closest("[data-rem]");
+  if (d && confirm("Remover o acesso de " + d.dataset.rem + " ao balcão?")){
+    try { await deleteDoc(doc(db, "equipe", d.dataset.rem)); }
+    catch (err) { alert("Erro: " + err.message); }
+  }
+});
+
+/* ---------- Leitor de código de barras (câmera) ---------- */
+const norm = c => String(c || "").replace(/\D/g, "").replace(/^0+/, "");
+const achaPorCodigo = c => produtos.find(p => p.codigoBarras && norm(p.codigoBarras) === norm(c));
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
+function carregarScript(url){
+  return new Promise((ok, falha) => {
+    if (window.ZXing) return ok();
+    const s = document.createElement("script"); s.src = url; s.onload = ok;
+    s.onerror = () => falha(new Error("Falha ao carregar o leitor")); document.head.appendChild(s);
+  });
+}
+function toast(msg){
+  const t = document.createElement("div"); t.className = "toast"; t.style.bottom = "100px"; t.style.maxWidth = "88vw"; t.style.width = "max-content"; t.style.textAlign = "center"; t.style.borderRadius = "14px"; t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 4200);
+}
+
+function setScanQtd(q){
+  const val = Math.max(1, parseInt(q, 10) || 1);
+  $("scanQtdVal").value = val;
+  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
+}
+$("scanQtdBox").addEventListener("click", e => {
+  const b = e.target.closest("[data-sqtd]");
+  if (b) setScanQtd(b.dataset.sqtd);
+});
+$("scanQtdVal").addEventListener("input", e => {
+  const val = parseInt(e.target.value, 10) || 0;
+  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
+});
+
+let scanAtivo = null;
+function fecharScanner(){
+  if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; }
+  $("scanModal").classList.add("hidden");
+  $("scanQtdBox").classList.add("hidden");
+}
+$("scanFechar").onclick = fecharScanner;
+
+async function abrirScanner(titulo, onCodigo, continuo = false, mostrarQtd = false){
+  if (scanAtivo) fecharScanner();
+  iniciarAudio();
+  $("scanTitulo").textContent = titulo; $("scanManual").value = "";
+  $("scanMsg").textContent = "Aponte a câmera para o código de barras";
+  $("scanQtdBox").classList.toggle("hidden", !mostrarQtd);
+  if (mostrarQtd) setScanQtd(1);
+  $("scanModal").classList.remove("hidden");
+  const video = $("scanVideo");
+  let stream = null, reader = null, ativo = true, ultimo = "", ultimoT = 0;
+  const parar = () => {
+    ativo = false;
+    try { reader && reader.reset(); } catch {}
+    if (stream) stream.getTracks().forEach(t => t.stop());
+    video.srcObject = null;
+  };
+  scanAtivo = { parar };
+  const tratar = codigo => {
+    codigo = String(codigo || "").trim(); if (!codigo) return;
+    const agora = Date.now();
+    if (codigo === ultimo && agora - ultimoT < 1800) return;
+    ultimo = codigo; ultimoT = agora;
+    try { navigator.vibrate && navigator.vibrate(80); } catch {}
+    if (!continuo) fecharScanner();
+    Promise.resolve(onCodigo(codigo)).then(m => {
+      if (!m) return;
+      if (continuo && scanAtivo) $("scanMsg").textContent = m; else toast(m);
+    }).catch(err => toast("Erro: " + err.message));
+  };
+  $("scanOk").onclick = () => { tratar($("scanManual").value); $("scanManual").value = ""; };
+  $("scanManual").onkeydown = e => { if (e.key === "Enter"){ e.preventDefault(); $("scanOk").click(); } };
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error("sem-camera");
+    if ("BarcodeDetector" in window){
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      if (!ativo){ stream.getTracks().forEach(t => t.stop()); return; }
+      video.srcObject = stream; await video.play();
+      let det;
+      try { det = new BarcodeDetector({ formats: ["ean_13", "ean_8", "upc_a", "upc_e", "code_128", "code_39", "itf"] }); }
+      catch { det = new BarcodeDetector(); }
+      const loop = async () => {
+        if (!ativo) return;
+        try { const r = await det.detect(video); if (r.length) tratar(r[0].rawValue); } catch {}
+        if (ativo) setTimeout(loop, 180);
+      };
+      loop();
+    } else {
+      $("scanMsg").textContent = "Carregando leitor...";
+      await carregarScript(ZXING_URL);
+      if (!ativo) return;
+      reader = new ZXing.BrowserMultiFormatReader();
+      $("scanMsg").textContent = "Aponte a câmera para o código de barras";
+      await reader.decodeFromConstraints({ video: { facingMode: "environment" }, audio: false }, video, res => { if (res) tratar(res.getText()); });
+    }
+  } catch (err) {
+    console.error(err);
+    if (ativo) $("scanMsg").textContent = "Não consegui abrir a câmera (permita o acesso à câmera nas configurações do navegador). Você pode digitar o código abaixo.";
+  }
+}
+
+async function buscarNaWeb(cod){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
+  try {
+    const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(cod)}.json?fields=product_name,product_name_pt,brands,quantity,image_front_small_url,categories_tags`, { signal: ctl.signal });
+    const j = await r.json();
+    if (j.status !== 1 || !j.product) return null;
+    const p = j.product;
+    const base = (p.product_name_pt || p.product_name || "").trim();
+    const marca = (p.brands || "").split(",")[0].trim();
+    if (!base && !marca) return null;
+    let nome = base || marca;
+    if (marca && !nome.toLowerCase().includes(marca.toLowerCase())) nome = marca + " " + nome;
+    if (p.quantity && !nome.toLowerCase().includes(String(p.quantity).toLowerCase())) nome += " " + p.quantity;
+    const tags = (p.categories_tags || []).join(" ");
+    let categoria = "";
+    if (/beers/.test(tags)) categoria = "Cervejas";
+    else if (/spirits|liquors|wines|alcoholic/.test(tags)) categoria = "Destilados";
+    else if (/sodas|waters|soft-drinks|juices|beverages/.test(tags)) categoria = "Refrigerantes/Águas";
+    return { nome, imagem: p.image_front_small_url || "", categoria };
+  } catch { return null; }
+  finally { clearTimeout(t); }
+}
+function preencherDaWeb(info){
+  $("pNome").value = info.nome;
+  if (info.categoria) $("pCat").value = info.categoria;
+  if (info.imagem) $("pImg").value = info.imagem;
+}
+
+$("btnEscanear").onclick = () => abrirScanner("Entrada rápida no estoque", async cod => {
+  const p = achaPorCodigo(cod);
+  if (p){
+    const qtd = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
+    const novoEst = (Number(p.estoque) || 0) + qtd;
+    await updateDoc(doc(db, "produtos", p.id), { estoque: increment(qtd) });
+    beepCurto();
+    return `✅ +${qtd} un. em ${p.nome} (Estoque atual: ${novoEst} un.)`;
+  }
+  fecharScanner();
+  if (!ehMaster) return "❌ Produto não cadastrado. Peça ao responsável (login mestre) para cadastrar.";
+  limparForm(); $("filtroProd").value = ""; renderProdutos();
+  $("pCod").value = cod.replace(/\D/g, "");
+  $("pEst").value = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
+  $("acordProd").open = true;
+  $("acordProd").scrollIntoView({ behavior: "smooth" });
+  const info = await buscarNaWeb(cod);
+  if (info){ preencherDaWeb(info); return "✅ Produto novo encontrado na base online! Confira nome, preços e salve."; }
+  return "🆕 Código novo! Preencha o nome, preços e salve.";
+}, true, true);
+
+$("pScan").onclick = () => abrirScanner("Ler código do produto", async cod => {
+  $("pCod").value = cod.replace(/\D/g, "");
+  const outro = produtos.find(x => norm(x.codigoBarras) === norm(cod) && x.id !== $("pId").value);
+  if (outro) return `⚠️ Este código já está cadastrado em "${outro.nome}".`;
+  if (!$("pNome").value.trim() && !$("pId").value){
+    const info = await buscarNaWeb(cod);
+    if (info){ preencherDaWeb(info); return "✅ Dados preenchidos pela base online. Confira."; }
+    return "Código lido. Não achei na base online, preencha o nome.";
+  }
+  return "✅ Código lido.";
+});
+
+$("pdvScan").onclick = () => abrirScanner("Venda — ler produtos", cod => {
+  const p = achaPorCodigo(cod);
+  if (!p) return `❌ Código ${cod} não cadastrado`;
+  const r = pdvAdd(p.id, 1, true);
+  return r === "max" ? `⚠️ ${p.nome}: sem mais estoque` : `✅ ${p.nome} (${pdvCart[p.id] || 0} un.)`;
+}, true, false);
+</script>
+</body>
+</html>
