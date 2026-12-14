@@ -35,6 +35,9 @@ body{padding-bottom:88px!important}
 .scan-video video{width:100%;height:100%;object-fit:cover}
 .scan-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid var(--acc);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.38)}
 .scan-manual{display:flex;gap:8px;margin-top:10px}
+.scan-qtd{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
+.scan-qtd .btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
+.scan-qtd input{width:76px;padding:6px 8px;text-align:center;font-weight:700}
 </style>
 </head>
 <body style="padding-bottom:30px">
@@ -58,7 +61,7 @@ body{padding-bottom:88px!important}
   <header class="topbar">
     <img src="logo.jpg" class="tb-logo" alt="">
     <div class="tb-txt"><div class="tb-titulo" id="tituloAba">Pedidos</div><div class="tb-sub" id="quemSou"></div></div>
-    <label class="sw"><input type="checkbox" id="autoPrint" checked> Impressão automática</label>
+    <label class="sw hidden" id="lblAutoPrint"><input type="checkbox" id="autoPrint" checked> Impressão automática</label>
     <button class="tb-sair" id="sair">Sair</button>
   </header>
 
@@ -123,12 +126,37 @@ body{padding-bottom:88px!important}
     <!-- ================= PRODUTOS ================= -->
     <div id="aba-produtos" class="hidden">
       <button class="btn pri block" id="btnEscanear" style="margin-bottom:12px">📷 Escanear produto (cadastrar ou dar entrada)</button>
-      <details class="acord" id="cardFaixa">
-        <summary>📣 Faixa de promoção na loja</summary>
-        <label>Texto (aparece no topo da loja)</label>
-        <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
-        <label class="sw" style="margin-top:10px"><input type="checkbox" id="faixaAtiva"> Mostrar a faixa na loja</label>
-        <button class="btn sm pri" id="faixaSalvar" style="margin-top:10px">Salvar faixa</button>
+      
+      <!-- CONFIGURAÇÕES DA LOJA (SÓ MESTRE) -->
+      <details class="acord" id="cardConfig">
+        <summary>⚙️ Configurações da Loja (Entrega, Impressora e Faixa)</summary>
+        
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+            <input type="checkbox" id="cfgEntrega"> 🛵 Liberar opção de Entrega no site
+          </label>
+          <div style="margin-top:8px">
+            <label>Taxa de entrega (R$)</label>
+            <input id="cfgTaxa" type="number" min="0" step="0.50" inputmode="decimal" placeholder="5.00">
+          </div>
+        </div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+            <input type="checkbox" id="cfgImpressao"> 🖨️ Ativar sistema de impressão (cupom 80mm)
+          </label>
+          <p class="mut" style="font-size:.8rem;margin:6px 0 0">Habilita a impressão automática de novos pedidos e o botão de reimpressão no painel.</p>
+        </div>
+
+        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
+          <label style="margin-top:0">📣 Faixa de promoção (aparece no topo da loja)</label>
+          <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
+          <label class="sw" style="margin-top:10px;color:var(--txt)">
+            <input type="checkbox" id="faixaAtiva"> Mostrar a faixa na loja
+          </label>
+        </div>
+
+        <button class="btn pri block" id="cfgSalvar">💾 Salvar configurações</button>
       </details>
 
       <details class="acord" id="acordProd">
@@ -207,6 +235,17 @@ body{padding-bottom:88px!important}
   <div class="scan-box">
     <div class="scan-top"><b id="scanTitulo">Ler código de barras</b><button class="btn sm" id="scanFechar">Fechar</button></div>
     <div class="scan-video"><video id="scanVideo" playsinline muted></video><div class="scan-mira"></div></div>
+    
+    <!-- SELETOR DE QUANTIDADE PARA ENTRADA AUTOMÁTICA NO ESTOQUE -->
+    <div id="scanQtdBox" class="scan-qtd hidden">
+      <span class="mut" style="font-size:.82rem;font-weight:700">Somar por bip:</span>
+      <button type="button" class="btn sm on" data-sqtd="1">+1</button>
+      <button type="button" class="btn sm" data-sqtd="6">+6</button>
+      <button type="button" class="btn sm" data-sqtd="12">+12</button>
+      <button type="button" class="btn sm" data-sqtd="24">+24</button>
+      <input id="scanQtdVal" type="number" min="1" step="1" value="1" inputmode="numeric" title="Quantidade personalizada">
+    </div>
+
     <div id="scanMsg" class="mut" style="margin-top:8px;min-height:2.6em;font-size:.9rem">Aponte a câmera para o código de barras</div>
     <div class="scan-manual"><input id="scanManual" inputmode="numeric" placeholder="ou digite o código"><button class="btn pri sm" id="scanOk">OK</button></div>
   </div>
@@ -234,8 +273,6 @@ const LOJA = {                             // usado na mensagem de aviso ao clie
   horario: "Todos os dias, das 9h30 às 23h30",
   mapsUrl: ""                              // opcional: link do Google Maps; vazio = busca pelo endereço
 };
-const IMPRESSAO_ATIVA = false;             // false = SEM impressora (pedido só pelo WhatsApp + aviso sonoro)
-                                           // true  = liga impressão automática, "Reimprimir" e alertas de impresso
 const APPCHECK_SITE_KEY = "";              // opcional (segurança extra): chave reCAPTCHA v3 do App Check. Vazio = desligado
 /* ===================================================================== */
 
@@ -256,14 +293,12 @@ if (APPCHECK_SITE_KEY) {
 }
 const auth = getAuth(app);
 const db   = getFirestore(app);
-// 2º app só para CRIAR usuários sem derrubar o login do mestre
 const appSec  = initializeApp(firebaseConfig, "sec");
 const authSec = getAuth(appSec);
 
 const $ = id => document.getElementById(id);
 const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const hora = ts => ts && ts.toDate ? ts.toDate().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"}) : "--:--";
 const dataHora = ts => ts && ts.toDate ? ts.toDate().toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}) : "--";
 const hojeInicio = () => { const d = new Date(); d.setHours(0,0,0,0); return d; };
 const addDias = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
@@ -272,6 +307,7 @@ const dataInput = v => new Date(v + "T00:00:00");
 let pedidos = [], pedidosHist = null, produtos = [];
 let unsubPedidos = null, unsubProdutos = null, unsubEquipe = null, unsubConfig = null;
 let primeiraCarga = true, ehMaster = false;
+let impressaoAtiva = false; // controlado em tempo real pelo config/loja
 
 /* ---------- Som de alerta (Web Audio API, sem arquivo) ---------- */
 let audioCtx = null;
@@ -294,6 +330,19 @@ function beep(){
     o.connect(g); g.connect(audioCtx.destination);
     o.start(t0 + i*0.2); o.stop(t0 + i*0.2 + 0.2);
   });
+}
+function beepCurto(){
+  if (!audioCtx) return;
+  try {
+    const t0 = audioCtx.currentTime;
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = 1046;
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t0); o.stop(t0 + 0.13);
+  } catch {}
 }
 
 /* ---------- Login / permissões ---------- */
@@ -335,8 +384,8 @@ onAuthStateChanged(auth, async user => {
   ehMaster = master;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
-  $("acordProd").classList.toggle("hidden", !master);      // só o mestre cadastra/edita preço
-  $("cardFaixa").classList.toggle("hidden", !master);
+  $("acordProd").classList.toggle("hidden", !master);
+  $("cardConfig").classList.toggle("hidden", !master);
   $("quemSou").textContent = (master ? "👑 " : "👤 ") + email;
   iniciarListeners();
 });
@@ -351,20 +400,29 @@ function abrirAba(nome){
 }
 document.querySelectorAll("[data-tab]").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
 
-/* ---------- Impressão automática (opcional) ---------- */
-let autoPrint = IMPRESSAO_ATIVA;
-try { if (IMPRESSAO_ATIVA) autoPrint = localStorage.getItem("autoPrint") !== "0"; } catch {}
-if (!IMPRESSAO_ATIVA) $("autoPrint").closest("label").classList.add("hidden");
+/* ---------- Impressão automática (controlada pelo painel) ---------- */
+let autoPrint = true;
+try { autoPrint = localStorage.getItem("autoPrint") !== "0"; } catch {}
 $("autoPrint").checked = autoPrint;
 $("autoPrint").onchange = e => {
   autoPrint = e.target.checked;
   try { localStorage.setItem("autoPrint", autoPrint ? "1" : "0"); } catch {}
-  if (autoPrint) pedidos.filter(p => p.impresso === false).forEach(enfileirar);
+  if (impressaoAtiva && autoPrint) pedidos.filter(p => p.impresso === false).forEach(enfileirar);
 };
+
+function aplicarEstadoImpressao(ativo){
+  impressaoAtiva = !!ativo;
+  $("lblAutoPrint").classList.toggle("hidden", !impressaoAtiva);
+  renderPedidos();
+  if (impressaoAtiva && autoPrint && !primeiraCarga){
+    pedidos.filter(p => p.impresso === false).forEach(enfileirar);
+  }
+}
+
 const fila = [], naFila = new Set();
 let imprimindo = false;
 function enfileirar(p){
-  if (naFila.has(p.id)) return;
+  if (!impressaoAtiva || naFila.has(p.id)) return;
   naFila.add(p.id); fila.push(p); rodarFila();
 }
 async function rodarFila(){
@@ -372,6 +430,7 @@ async function rodarFila(){
   imprimindo = true;
   while (fila.length){
     const p = fila.shift();
+    if (!impressaoAtiva) { naFila.delete(p.id); continue; }
     try {
       const ok = await runTransaction(db, async tx => {
         const ref = doc(db, "pedidos", p.id), s = await tx.get(ref);
@@ -438,8 +497,8 @@ function iniciarListeners(){
     snap.docChanges().forEach(ch => {
       if (ch.type !== "added") return;
       const p = { id: ch.doc.id, ...ch.doc.data() };
-      if (IMPRESSAO_ATIVA && p.impresso === false && autoPrint) enfileirar(p);
-      else if (!IMPRESSAO_ATIVA && !primeiraCarga && p.origem !== "balcao") novoSemImpressao = true;
+      if (impressaoAtiva && p.impresso === false && autoPrint) enfileirar(p);
+      else if (!impressaoAtiva && !primeiraCarga && p.origem !== "balcao") novoSemImpressao = true;
     });
     if (novoSemImpressao) beep();
     primeiraCarga = false;
@@ -456,12 +515,36 @@ function iniciarListeners(){
     const c = s.exists() ? s.data() : {};
     if (document.activeElement !== $("faixaTxt")) $("faixaTxt").value = c.faixa || "";
     $("faixaAtiva").checked = !!c.ativa;
+    $("cfgEntrega").checked = !!c.entregaAtiva;
+    if (document.activeElement !== $("cfgTaxa")) $("cfgTaxa").value = c.taxaEntrega !== undefined ? c.taxaEntrega : 5;
+    $("cfgImpressao").checked = !!c.impressaoAtiva;
+    aplicarEstadoImpressao(!!c.impressaoAtiva);
   }, () => {});
 
   if (ehMaster){
     unsubEquipe = onSnapshot(collection(db, "equipe"), snap => renderEquipe(snap.docs.map(d => d.data())), err => console.error(err));
   }
 }
+
+/* ---------- Salvar Configurações da Loja ---------- */
+$("cfgSalvar").onclick = async () => {
+  const btn = $("cfgSalvar");
+  btn.disabled = true; btn.textContent = "Salvando...";
+  try {
+    await setDoc(doc(db, "config", "loja"), {
+      faixa: $("faixaTxt").value.trim(),
+      ativa: $("faixaAtiva").checked,
+      entregaAtiva: $("cfgEntrega").checked,
+      taxaEntrega: Math.max(0, Number($("cfgTaxa").value) || 0),
+      impressaoAtiva: $("cfgImpressao").checked
+    }, { merge: true });
+    toast("✅ Configurações da loja atualizadas!");
+  } catch (err) {
+    alert("Erro ao salvar configurações: " + err.message);
+  } finally {
+    btn.disabled = false; btn.textContent = "💾 Salvar configurações";
+  }
+};
 
 /* ---------- Aviso ao cliente pelo WhatsApp ---------- */
 const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
@@ -480,7 +563,8 @@ function msgCliente(p, status){
   (p.itens || []).forEach(i => L.push(`• ${i.qtd}x ${i.nome} = ${brl(i.subtotal)}`));
   L.push("", `*TOTAL: ${brl(p.total)}*`, `💳 Pagamento: ${p.pagamento}`);
   if (status !== "entregue" && status !== "cancelado" && !entrega) L.push("", `📍 *Retirada:* ${LOJA.endereco}`, `🗺 ${mapaUrl}`, `🕒 ${LOJA.horario}`);
-  return L.join("\n");
+  return L.join("
+");
 }
 function avisarCliente(p, status){
   window.open(`https://wa.me/${foneZap(p.cliente?.whatsapp)}?text=${encodeURIComponent(msgCliente(p, status))}`, "_blank");
@@ -522,10 +606,10 @@ function cardPedido(p){
   const btnProx = PROX[p.status] ? `<button class="btn ok sm" data-st="${p.id}" data-to="${PROX[p.status]}">${lblBtn}</button>` : "";
   const btnCancel = p.status !== "cancelado" ? `<button class="btn err sm" data-cancel="${p.id}">❌ Cancelar</button>` : "";
   const btnAvisar = temFone(p) ? `<button class="btn sm" data-avisar="${p.id}">📲 Avisar cliente</button>` : "";
-  const btnPrint = IMPRESSAO_ATIVA ? `<button class="btn sm" data-print="${p.id}">🖨 Reimprimir via</button>` : "";
+  const btnPrint = impressaoAtiva ? `<button class="btn sm" data-print="${p.id}">🖨 Reimprimir via</button>` : "";
   return `<article class="ped ${esc(p.status)}">
     <div class="top"><span class="num">#${esc(p.numero)} <span class="mut" style="font-weight:400;font-size:.85rem">${dataHora(p.dataHora)}</span></span>
-      <span>${pdv ? '<span class="st">🧾 Balcão</span> ' : ""}<span class="st ${esc(p.status)}">${esc(lblSt)}</span> ${(p.impresso || !IMPRESSAO_ATIVA) ? "" : '<span class="nao-imp">NÃO IMPRESSO</span>'}</span></div>
+      <span>${pdv ? '<span class="st">🧾 Balcão</span> ' : ""}<span class="st ${esc(p.status)}">${esc(lblSt)}</span> ${(p.impresso || !impressaoAtiva) ? "" : '<span class="nao-imp">NÃO IMPRESSO</span>'}</span></div>
     <div><b>🏬 ${esc(p.cliente?.loja || "—")}</b> · ${pdv ? "cliente" : "retira"}: <b>${esc(p.cliente?.nome)}</b>${p.cliente?.whatsapp ? " · " + esc(p.cliente.whatsapp) : ""} ·
       <b>${entrega ? "🛵 Entrega" : "🏪 Retirada"}</b></div>
     ${entrega ? `<div class="mut">📍 ${esc(p.endereco)}</div>` : ""}
@@ -565,7 +649,6 @@ $("listaPedidos").addEventListener("click", async e => {
   const st = e.target.closest("[data-st]");
   if (st){
     const p = achar(st.dataset.st);
-    // abre o WhatsApp ANTES do await (senão o navegador do celular pode bloquear a janela)
     if (st.dataset.to === "pronto" && p && temFone(p)) avisarCliente(p, "pronto");
     try {
       await updateDoc(doc(db, "pedidos", st.dataset.st), { status: st.dataset.to });
@@ -583,7 +666,7 @@ async function cancelarPedido(id){
       const p = ps.data();
       if (p.status === "cancelado") throw new Error("Este pedido já foi cancelado.");
       const itens = p.itens || [];
-      const snaps = await Promise.all(itens.map(i => tx.get(doc(db, "produtos", i.id))));   // leituras primeiro
+      const snaps = await Promise.all(itens.map(i => tx.get(doc(db, "produtos", i.id))));
       snaps.forEach((s, k) => {
         if (s.exists()) tx.update(s.ref, { estoque: (Number(s.data().estoque) || 0) + Number(itens[k].qtd) });
       });
@@ -591,7 +674,7 @@ async function cancelarPedido(id){
     });
     const p = achar(id); if (p){ p.status = "cancelado"; renderPedidos(); }
     const p2 = achar(id);
-    if (p2 && temFone(p2) && confirm("Pedido cancelado e estoque devolvido. Avisar o cliente pelo WhatsApp?")) avisarCliente(p2, "cancelado");
+    if (p2 && temFone(p) && confirm("Pedido cancelado e estoque devolvido. Avisar o cliente pelo WhatsApp?")) avisarCliente(p2, "cancelado");
   } catch (err) { alert("Erro ao cancelar: " + err.message); }
 }
 
@@ -719,7 +802,9 @@ function renderAlerta(){
 }
 $("alertaEstoque").addEventListener("click", e => {
   if (!e.target.closest("#btnListaRepor")) return;
-  const txt = `*Reposição de estoque — ${NOME_LOJA}*\n` + baixos().map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("\n");
+  const txt = `*Reposição de estoque — ${NOME_LOJA}*
+` + baixos().map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("
+");
   window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
 });
 
@@ -799,12 +884,6 @@ $("formProd").addEventListener("submit", async e => {
     limparForm();
   } catch (err) { alert("Erro ao salvar: " + err.message); }
 });
-$("faixaSalvar").onclick = async () => {
-  try {
-    await setDoc(doc(db, "config", "loja"), { faixa: $("faixaTxt").value.trim(), ativa: $("faixaAtiva").checked });
-    alert("Faixa salva.");
-  } catch (err) { alert("Erro: " + err.message); }
-};
 
 /* ---------- Relatórios, CSV e backup ---------- */
 let relPedidos = [];
@@ -872,7 +951,8 @@ $("rCsv").onclick = () => {
     (p.itens || []).map(i => `${i.qtd}x ${i.nome}`).join(" | "),
     String(Number(p.total || 0).toFixed(2)).replace(".", ","), String(Number(p.economia || 0).toFixed(2)).replace(".", ","), p.pagamento
   ].map(c).join(";")));
-  baixar(`pedidos-${new Date().toISOString().slice(0, 10)}.csv`, "﻿" + linhas.join("\r\n"), "text/csv;charset=utf-8");
+  baixar(`pedidos-${new Date().toISOString().slice(0, 10)}.csv`, "﻿" + linhas.join("
+"), "text/csv;charset=utf-8");
 };
 function conv(v){
   if (v && typeof v.toDate === "function") return v.toDate().toISOString();
@@ -946,7 +1026,7 @@ $("listaEquipe").addEventListener("click", async e => {
 /* ---------- Leitor de código de barras (câmera) ---------- */
 const norm = c => String(c || "").replace(/\D/g, "").replace(/^0+/, "");
 const achaPorCodigo = c => produtos.find(p => p.codigoBarras && norm(p.codigoBarras) === norm(c));
-const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";   // só usado em navegadores sem BarcodeDetector (ex: iPhone)
+const ZXING_URL = "https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js";
 function carregarScript(url){
   return new Promise((ok, falha) => {
     if (window.ZXing) return ok();
@@ -958,14 +1038,37 @@ function toast(msg){
   const t = document.createElement("div"); t.className = "toast"; t.style.bottom = "100px"; t.style.maxWidth = "88vw"; t.style.width = "max-content"; t.style.textAlign = "center"; t.style.borderRadius = "14px"; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 4200);
 }
+
+/* Seletor de quantidade no modal do scanner */
+function setScanQtd(q){
+  const val = Math.max(1, parseInt(q, 10) || 1);
+  $("scanQtdVal").value = val;
+  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
+}
+$("scanQtdBox").addEventListener("click", e => {
+  const b = e.target.closest("[data-sqtd]");
+  if (b) setScanQtd(b.dataset.sqtd);
+});
+$("scanQtdVal").addEventListener("input", e => {
+  const val = parseInt(e.target.value, 10) || 0;
+  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
+});
+
 let scanAtivo = null;
-function fecharScanner(){ if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; } $("scanModal").classList.add("hidden"); }
+function fecharScanner(){
+  if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; }
+  $("scanModal").classList.add("hidden");
+  $("scanQtdBox").classList.add("hidden");
+}
 $("scanFechar").onclick = fecharScanner;
 
-async function abrirScanner(titulo, onCodigo, continuo = false){
+async function abrirScanner(titulo, onCodigo, continuo = false, mostrarQtd = false){
   if (scanAtivo) fecharScanner();
+  iniciarAudio();
   $("scanTitulo").textContent = titulo; $("scanManual").value = "";
   $("scanMsg").textContent = "Aponte a câmera para o código de barras";
+  $("scanQtdBox").classList.toggle("hidden", !mostrarQtd);
+  if (mostrarQtd) setScanQtd(1);
   $("scanModal").classList.remove("hidden");
   const video = $("scanVideo");
   let stream = null, reader = null, ativo = true, ultimo = "", ultimoT = 0;
@@ -979,13 +1082,13 @@ async function abrirScanner(titulo, onCodigo, continuo = false){
   const tratar = codigo => {
     codigo = String(codigo || "").trim(); if (!codigo) return;
     const agora = Date.now();
-    if (codigo === ultimo && agora - ultimoT < 1800) return;     // evita ler o mesmo código várias vezes seguidas
+    if (codigo === ultimo && agora - ultimoT < 1800) return;
     ultimo = codigo; ultimoT = agora;
     try { navigator.vibrate && navigator.vibrate(80); } catch {}
     if (!continuo) fecharScanner();
     Promise.resolve(onCodigo(codigo)).then(m => {
       if (!m) return;
-      if (continuo) $("scanMsg").textContent = m; else toast(m);
+      if (continuo && scanAtivo) $("scanMsg").textContent = m; else toast(m);
     }).catch(err => toast("Erro: " + err.message));
   };
   $("scanOk").onclick = () => { tratar($("scanManual").value); $("scanManual").value = ""; };
@@ -1019,7 +1122,6 @@ async function abrirScanner(titulo, onCodigo, continuo = false){
   }
 }
 
-/* consulta gratuita ao Open Food Facts (nome, foto e categoria aproximada) */
 async function buscarNaWeb(cod){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 7000);
   try {
@@ -1048,22 +1150,27 @@ function preencherDaWeb(info){
   if (info.imagem) $("pImg").value = info.imagem;
 }
 
-/* Produtos: escanear para cadastrar ou dar entrada */
-$("btnEscanear").onclick = () => abrirScanner("Escanear produto", async cod => {
+$("btnEscanear").onclick = () => abrirScanner("Entrada rápida no estoque", async cod => {
   const p = achaPorCodigo(cod);
   if (p){
-    $("filtroProd").value = p.nome; renderProdutos();
-    return `✅ ${p.nome} — use +12, +24 ou "Definir" para dar entrada.`;
+    const qtd = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
+    const novoEst = (Number(p.estoque) || 0) + qtd;
+    await updateDoc(doc(db, "produtos", p.id), { estoque: increment(qtd) });
+    beepCurto();
+    return `✅ +${qtd} un. em ${p.nome} (Estoque atual: ${novoEst} un.)`;
   }
+  fecharScanner();
   if (!ehMaster) return "❌ Produto não cadastrado. Peça ao responsável (login mestre) para cadastrar.";
   limparForm(); $("filtroProd").value = ""; renderProdutos();
-  $("pCod").value = cod.replace(/\D/g, ""); $("acordProd").open = true;
+  $("pCod").value = cod.replace(/\D/g, "");
+  $("pEst").value = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
+  $("acordProd").open = true;
   $("acordProd").scrollIntoView({ behavior: "smooth" });
   const info = await buscarNaWeb(cod);
-  if (info){ preencherDaWeb(info); return "✅ Produto encontrado na base online. Confira o nome e informe preços e estoque."; }
-  return "Código lido, mas não achei na base online. Preencha o nome e os preços.";
-});
-/* Cadastro: botão 📷 ao lado do campo de código */
+  if (info){ preencherDaWeb(info); return "✅ Produto novo encontrado na base online! Confira nome, preços e salve."; }
+  return "🆕 Código novo! Preencha o nome, preços e salve.";
+}, true, true);
+
 $("pScan").onclick = () => abrirScanner("Ler código do produto", async cod => {
   $("pCod").value = cod.replace(/\D/g, "");
   const outro = produtos.find(x => norm(x.codigoBarras) === norm(cod) && x.id !== $("pId").value);
@@ -1075,13 +1182,13 @@ $("pScan").onclick = () => abrirScanner("Ler código do produto", async cod => {
   }
   return "✅ Código lido.";
 });
-/* Venda balcão: leitura contínua, cada leitura soma 1 unidade */
+
 $("pdvScan").onclick = () => abrirScanner("Venda — ler produtos", cod => {
   const p = achaPorCodigo(cod);
   if (!p) return `❌ Código ${cod} não cadastrado`;
   const r = pdvAdd(p.id, 1, true);
   return r === "max" ? `⚠️ ${p.nome}: sem mais estoque` : `✅ ${p.nome} (${pdvCart[p.id] || 0} un.)`;
-}, true);
+}, true, false);
 </script>
 </body>
 </html>

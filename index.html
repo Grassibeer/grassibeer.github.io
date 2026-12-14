@@ -61,8 +61,8 @@
 
       <label>Nome da loja / estabelecimento *</label>
       <input id="loja" autocomplete="organization" placeholder="Ex: Bar do João">
-      <label>Quem vai retirar o pedido *</label>
-      <input id="nome" autocomplete="name" placeholder="Nome de quem vem buscar">
+      <label>Quem vai retirar / receber o pedido *</label>
+      <input id="nome" autocomplete="name" placeholder="Nome de quem vem buscar ou receber">
       <label>Telefone para contato (com DDD) *</label>
       <input id="whats" type="tel" inputmode="tel" autocomplete="tel" placeholder="(19) 99999-9999">
 
@@ -107,7 +107,7 @@
       <div class="ico">✅</div>
       <h2>Pedido <span id="sucNum"></span> registrado!</h2>
       <div class="eco" style="color:var(--txt);border-color:var(--line);background:var(--panel2);text-align:left">
-        📍 <b>Retire em:</b> <span id="sucEnd"></span>
+        📍 <b id="sucTituloLocal">Retire em:</b> <span id="sucEnd"></span>
         <a id="sucMapa" class="btn sm" style="display:inline-block;margin-top:8px;text-decoration:none" target="_blank" rel="noopener">Ver no mapa</a>
       </div>
       <p class="mut">Se o WhatsApp não abriu sozinho, toque no botão abaixo e envie a mensagem para confirmar.</p>
@@ -119,7 +119,7 @@
 
 <script type="module">
 /* =====================================================================
-   ▼▼▼  1) COLE AQUI AS CHAVES DO SEU FIREBASE (Configurações do projeto > Seus apps > Web)  ▼▼▼
+   ▼▼▼  1) CHAVES DO FIREBASE  ▼▼▼
    ===================================================================== */
 const firebaseConfig = {
   apiKey: "AIzaSyA_wnL_xqFZ8ceWZi8-6P9ymv6gWhYMo0Q",
@@ -130,20 +130,20 @@ const firebaseConfig = {
   appId: "1:1003255582951:web:f830ff37fbbcaf30a19242"
 };
 /* =====================================================================
-   ▼▼▼  2) CONFIGURAÇÕES DA LOJA  ▼▼▼
+   ▼▼▼  2) CONFIGURAÇÕES PADRÃO DA LOJA  ▼▼▼
    ===================================================================== */
 const LOJA = {
   nome: "Grassi beer",
-  whatsapp: "5519992829682",        // 55 + DDD + número, só dígitos
-  pixChave: "19992829682",   // CPF/CNPJ, e-mail, telefone ou chave aleatória
-  endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",  // endereço da retirada
-  mapsUrl: "",                      // opcional: cole o link do Google Maps (Compartilhar > Copiar link). Vazio = gera busca pelo endereço
-  horario: "Todos os dias, das 9h30 às 23h30",                      // opcional, ex: "Seg a Sáb, 9h às 22h"
-  entregaAtiva: false,              // false = só RETIRADA no balcão | true = libera a opção Entrega
-  taxaEntrega: 5.00,                // R$ (usada só quando entregaAtiva = true)
-  qtdRapidaPadrao: 12               // usado no botão rápido quando o produto não tem atacado
+  whatsapp: "5519992829682",
+  pixChave: "19992829682",
+  endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",
+  mapsUrl: "",
+  horario: "Todos os dias, das 9h30 às 23h30",
+  entregaAtiva: false,              // padrão caso ainda não tenha sido salvo no painel
+  taxaEntrega: 5.00,                // padrão caso ainda não tenha sido salvo no painel
+  qtdRapidaPadrao: 12
 };
-const APPCHECK_SITE_KEY = "";   // opcional (segurança extra): chave reCAPTCHA v3 do App Check. Vazio = desligado
+const APPCHECK_SITE_KEY = "";
 /* ===================================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -157,7 +157,7 @@ if (APPCHECK_SITE_KEY) {
     ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
   } catch (e) { console.error("App Check:", e); }
 }
-const db  = getFirestore(app);
+const db = getFirestore(app);
 
 const CATEGORIAS = ["Todos","🔥 Ofertas","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
 const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁","Mercearia":"🛒","Tabacaria":"🚬","Gerais":"📦"};
@@ -166,8 +166,8 @@ const $ = id => document.getElementById(id);
 const brl = v => Number(v||0).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let produtos = [];          // [{id, nome, categoria, imagemUrl, estoque, precoVarejo, qtdAtacado, precoAtacado}]
-let carrinho = {};          // { produtoId: quantidade }
+let produtos = [];
+let carrinho = {};
 let catAtual = "Todos";
 let termo = "";
 
@@ -180,7 +180,7 @@ $("sucMapa").href = mapaUrl;
 $("lojaNome").textContent = LOJA.nome;
 $("pixChave").textContent = LOJA.pixChave;
 
-/* ---------- Regras de preço (usadas na tela E dentro da transação) ---------- */
+/* ---------- Regras de preço ---------- */
 function atacadoAtivo(p, qtd){
   return p.qtdAtacado > 0 && p.precoAtacado > 0 && qtd >= p.qtdAtacado;
 }
@@ -193,7 +193,6 @@ function linhaCalc(p, qtd){
 
 /* ---------- Carrinho ---------- */
 function limparCarrinho(){
-  // remove itens de produtos que sumiram / ajusta ao estoque atual
   for (const id of Object.keys(carrinho)){
     const p = produtos.find(x => x.id === id);
     if (!p || p.estoque <= 0) { delete carrinho[id]; continue; }
@@ -222,12 +221,18 @@ function totais(){
   return { subtotal, economia, itens, entrega, total: subtotal + (itens ? entrega : 0) };
 }
 const modalidade = () => LOJA.entregaAtiva ? document.querySelector('input[name="modal"]:checked').value : "Retirada";
-if (!LOJA.entregaAtiva){
-  $("lblModal").classList.add("hidden");
-  $("opcoesModal").classList.add("hidden");
-  $("avisoRetirada").classList.remove("hidden");
+
+function aplicarConfigEntrega(){
+  $("lblModal").classList.toggle("hidden", !LOJA.entregaAtiva);
+  $("opcoesModal").classList.toggle("hidden", !LOJA.entregaAtiva);
+  $("avisoRetirada").classList.toggle("hidden", LOJA.entregaAtiva);
+  if (!LOJA.entregaAtiva){
+    const radRet = document.querySelector('input[name="modal"][value="Retirada"]');
+    if (radRet) radRet.checked = true;
+  }
+  atualizarForm();
 }
-const pagamento  = () => document.querySelector('input[name="pag"]:checked').value;
+const pagamento = () => document.querySelector('input[name="pag"]:checked').value;
 
 /* ---------- Render ---------- */
 function renderCats(){
@@ -251,6 +256,7 @@ $("drEnd").textContent = LOJA.endereco;
 $("drHora").textContent = LOJA.horario || "";
 $("drZap").href = "https://wa.me/" + LOJA.whatsapp;
 $("ljInfo").textContent = "🕒 " + (LOJA.horario || "") + "  ·  📍 Retirada: " + LOJA.endereco;
+
 function renderGrid(){
   const t = termo.trim().toLowerCase();
   const lista = produtos.filter(p =>
@@ -283,6 +289,7 @@ function renderGrid(){
       </div></article>`;
   }).join("");
 }
+
 function renderCarrinho(){
   limparCarrinho();
   const t = totais();
@@ -369,7 +376,7 @@ $("finalizar").onclick = async () => {
 
   if (Object.keys(carrinho).length === 0) return mostrarErro("Seu carrinho está vazio.");
   if (loja.length < 2) return mostrarErro("Informe o nome da loja.");
-  if (nome.length < 2) return mostrarErro("Informe quem vai retirar o pedido.");
+  if (nome.length < 2) return mostrarErro("Informe quem vai retirar ou receber o pedido.");
   if (whats.length < 10) return mostrarErro("Informe um telefone para contato com DDD.");
   if (modal === "Entrega" && endereco.length < 8) return mostrarErro("Informe o endereço de entrega.");
 
@@ -381,7 +388,6 @@ $("finalizar").onclick = async () => {
     const qtds = {...carrinho};
 
     const pedido = await runTransaction(db, async tx => {
-      // 1) LER tudo primeiro (exigência do Firestore)
       const snaps = await Promise.all(ids.map(id => tx.get(doc(db, "produtos", id))));
       const itens = []; let subtotal = 0, economia = 0;
       snaps.forEach((s, i) => {
@@ -389,7 +395,7 @@ $("finalizar").onclick = async () => {
         if (!s.exists()) throw new Error("Um dos produtos não está mais disponível. Atualize a página.");
         const p = { id: s.id, ...s.data() };
         if ((p.estoque || 0) < q) throw new Error(`Estoque insuficiente de "${p.nome}" (restam ${p.estoque || 0} un.). Ajuste a quantidade.`);
-        const l = linhaCalc(p, q);   // preço recalculado com dados FRESCOS do banco
+        const l = linhaCalc(p, q);
         subtotal += l.subtotal; economia += l.economia;
         itens.push({ id: p.id, nome: p.nome, qtd: q, precoUnit: l.unit, subtotal: l.subtotal, atacado: l.atacado });
       });
@@ -397,7 +403,6 @@ $("finalizar").onclick = async () => {
       const total = subtotal + taxa;
       if (trocoPara !== null && trocoPara < total) throw new Error(`O valor do troco (${brl(trocoPara)}) é menor que o total (${brl(total)}).`);
 
-      // 2) ESCREVER: abate estoque + grava pedido
       snaps.forEach((s, i) => tx.update(s.ref, { estoque: (s.data().estoque || 0) - qtds[ids[i]] }));
       const doc_ = {
         numero,
@@ -418,12 +423,21 @@ $("finalizar").onclick = async () => {
     const url = `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(montarMensagem(pedido))}`;
     $("sucNum").textContent = "#" + numero;
     $("linkZap").href = url;
+    if (modal === "Entrega"){
+      $("sucTituloLocal").textContent = "Entrega em:";
+      $("sucEnd").textContent = endereco;
+      $("sucMapa").classList.add("hidden");
+    } else {
+      $("sucTituloLocal").textContent = "Retire em:";
+      $("sucEnd").textContent = localTxt;
+      $("sucMapa").classList.remove("hidden");
+    }
     salvarLocal({ loja, nome, whats }, qtds);
     carrinho = {};
     $("viewCheckout").classList.add("hidden");
     $("viewSucesso").classList.remove("hidden");
     renderTudo();
-    window.location.href = url;   // abre o WhatsApp imediatamente
+    window.location.href = url;
   } catch (err) {
     console.error(err);
     const m = err && err.message ? err.message : "";
@@ -442,9 +456,10 @@ function montarMensagem(p){
   const L = [];
   L.push(`*NOVO PEDIDO #${p.numero}* — ${LOJA.nome}`);
   L.push(`🏬 *Loja:* ${p.cliente.loja}`);
-  L.push(`👤 *Quem retira:* ${p.cliente.nome}`);
+  L.push(`👤 *Quem retira/recebe:* ${p.cliente.nome}`);
   L.push(`📱 *Telefone:* ${p.cliente.whatsapp}`);
-  L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*\n📍 ${LOJA.endereco}`);
+  L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*
+📍 ${LOJA.endereco}`);
   L.push("", "*Itens:*");
   p.itens.forEach(i => L.push(`• ${i.qtd}x ${i.nome} (${brl(i.precoUnit)}${i.atacado ? " atacado" : ""}) = ${brl(i.subtotal)}`));
   L.push("", `Subtotal: ${brl(p.subtotal)}`);
@@ -453,12 +468,13 @@ function montarMensagem(p){
   L.push(`*TOTAL: ${brl(p.total)}*`, "");
   if (p.pagamento === "Dinheiro")
     L.push(p.trocoPara !== null ? `💵 Dinheiro — troco para ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : "💵 Dinheiro — sem troco");
-  else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}\n(enviar o comprovante aqui)`);
+  else if (p.pagamento === "Pix") L.push(`💠 Pix — chave: ${LOJA.pixChave}
+(enviar o comprovante aqui)`);
   else L.push("💳 Cartão na entrega/balcão");
-  return L.join("\n");
+  return L.join("
+");
 }
 
-/* ---------- Produtos em tempo real ---------- */
 /* ---------- Lembrar dados do cliente + repetir último pedido ---------- */
 function lerLocal(k){ try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }
 function salvarLocal(cli, qtds){
@@ -483,11 +499,14 @@ $("repetir").onclick = () => {
   if (ok) $("sheet").classList.remove("hidden");
 };
 
-/* ---------- Faixa de promoção (config/loja) ---------- */
+/* ---------- Configurações da loja em tempo real (config/loja) ---------- */
 onSnapshot(doc(db, "config", "loja"), s => {
   const c = s.exists() ? s.data() : {};
   $("faixa").textContent = c.faixa || "";
   $("faixa").classList.toggle("hidden", !(c.ativa && c.faixa));
+  if (typeof c.entregaAtiva === "boolean") LOJA.entregaAtiva = c.entregaAtiva;
+  if (typeof c.taxaEntrega === "number") LOJA.taxaEntrega = c.taxaEntrega;
+  aplicarConfigEntrega();
 }, () => {});
 
 /* ---------- App instalável (PWA) ---------- */
@@ -501,7 +520,7 @@ window.addEventListener("appinstalled", () => $("btnInstalar").classList.add("hi
 if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
 
 renderCats();
-atualizarForm();
+aplicarConfigEntrega();
 onSnapshot(collection(db, "produtos"), snap => {
   produtos = snap.docs.map(d => {
     const x = d.data();
