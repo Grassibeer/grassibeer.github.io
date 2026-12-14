@@ -163,3 +163,18 @@ label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
 .kpi{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
 .kpi small{display:block;color:var(--mut);font-size:.75rem}
 .kpi b{font-size:1.2rem}
+
+/* ---------- Menu em cascata do balcão ---------- */
+.nav .menu-btn{display:flex;align-items:center;gap:8px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 14px;font-weight:800;color:var(--txt);cursor:pointer;position:relative}
+.nav .menu-btn .burger{color:var(--acc);font-size:1.1rem}
+.nav .menu-btn .chev{color:var(--mut);transition:transform .2s}
+.nav .menu-btn.aberto .chev{transform:rotate(180deg)}
+.nav .menu-btn.aberto{border-color:var(--acc)}
+.badge{background:var(--err);color:#fff;border-radius:999px;font-size:.72rem;font-weight:800;min-width:20px;height:20px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;margin-left:2px}
+.menu{display:none;position:absolute;top:calc(100% + 6px);left:10px;width:min(320px,calc(100vw - 20px));background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 14px 40px rgba(0,0,0,.55);padding:8px;z-index:50;transform-origin:top left}
+.menu.open{display:block;animation:desce .16s ease-out}
+@keyframes desce{from{opacity:0;transform:translateY(-8px) scale(.98)}to{opacity:1;transform:none}}
+.menu .quem{font-size:.75rem;color:var(--mut);padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:6px;word-break:break-all}
+.menu .tab{display:block;width:100%;text-align:left;border:0;background:transparent;border-radius:10px;padding:13px 12px;font-size:1rem;font-weight:700;color:var(--txt)}
+.menu .tab:active{background:var(--panel2)}
+.menu .tab.on{background:var(--acc);color:#1a1100}

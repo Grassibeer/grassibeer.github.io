@@ -27,15 +27,22 @@
 <!-- PAINEL -->
 <section id="telaApp" class="hidden">
   <div class="nav">
-    <button class="tab on" data-tab="pedidos">📋 Pedidos</button>
-    <button class="tab" data-tab="pdv">🧾 Venda balcão</button>
-    <button class="tab" data-tab="produtos">📦 Produtos</button>
-    <button class="tab" data-tab="relatorios">📊 Relatórios</button>
-    <button class="tab hidden" id="tabEquipe" data-tab="equipe">👥 Equipe</button>
+    <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="menu">
+      <span class="burger">☰</span><span id="menuLabel">📋 Pedidos</span><span class="chev">▾</span>
+      <span id="badgeNovos" class="badge hidden">0</span>
+    </button>
     <span class="sp"></span>
     <label class="sw"><input type="checkbox" id="autoPrint" checked> Impressão automática</label>
-    <span class="mut" id="quemSou" style="font-size:.75rem"></span>
     <button class="btn sm" id="sair">Sair</button>
+
+    <div class="menu" id="menu" role="menu">
+      <div class="quem" id="quemSou"></div>
+      <button class="tab on" data-tab="pedidos">📋 Pedidos</button>
+      <button class="tab" data-tab="pdv">🧾 Venda balcão</button>
+      <button class="tab" data-tab="produtos">📦 Produtos e estoque</button>
+      <button class="tab" data-tab="relatorios">📊 Relatórios</button>
+      <button class="tab hidden" id="tabEquipe" data-tab="equipe">👥 Equipe</button>
+    </div>
   </div>
 
   <main class="wrap">
@@ -87,7 +94,7 @@
 
     <!-- ================= PRODUTOS ================= -->
     <div id="aba-produtos" class="hidden">
-      <div class="ped" style="border-left-color:var(--info)">
+      <div class="ped" id="cardFaixa" style="border-left-color:var(--info)">
         <h3>📣 Faixa de promoção na loja</h3>
         <label>Texto (aparece no topo da loja)</label>
         <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
@@ -286,16 +293,30 @@ onAuthStateChanged(auth, async user => {
   ehMaster = master;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
+  $("formProd").classList.toggle("hidden", !master);      // só o mestre cadastra/edita preço
+  $("cardFaixa").classList.toggle("hidden", !master);
   $("quemSou").textContent = (master ? "👑 " : "👤 ") + email;
   iniciarListeners();
 });
 
 /* ---------- Abas ---------- */
+function fecharMenu(){ $("menu").classList.remove("open"); $("menuBtn").classList.remove("aberto"); $("menuBtn").setAttribute("aria-expanded","false"); }
 function abrirAba(nome){
   document.querySelectorAll(".tab").forEach(x => x.classList.toggle("on", x.dataset.tab === nome));
   document.querySelectorAll('[id^="aba-"]').forEach(x => x.classList.toggle("hidden", x.id !== "aba-" + nome));
+  const b = document.querySelector('.tab[data-tab="' + nome + '"]');
+  if (b) $("menuLabel").textContent = b.textContent.trim();
+  fecharMenu(); window.scrollTo({ top: 0 });
 }
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => abrirAba(b.dataset.tab));
+$("menuBtn").onclick = e => {
+  e.stopPropagation();
+  const abrir = !$("menu").classList.contains("open");
+  $("menu").classList.toggle("open", abrir); $("menuBtn").classList.toggle("aberto", abrir);
+  $("menuBtn").setAttribute("aria-expanded", String(abrir));
+};
+document.addEventListener("click", e => { if (!e.target.closest("#menu")) fecharMenu(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape") fecharMenu(); });
 
 /* ---------- Impressão automática (opcional) ---------- */
 let autoPrint = IMPRESSAO_ATIVA;
@@ -448,6 +469,8 @@ function filtrados(){
   });
 }
 function renderPedidos(){
+  const nNovos = pedidos.filter(p => p.status === "novo").length;
+  $("badgeNovos").textContent = nNovos; $("badgeNovos").classList.toggle("hidden", !nNovos);
   const lista = filtrados();
   const validos = lista.filter(p => p.status !== "cancelado");
   const total = validos.reduce((s, p) => s + (p.total || 0), 0);
@@ -682,8 +705,8 @@ function renderProdutos(){
       <button class="btn sm" data-inc="${p.id}" data-n="24">+24</button>
       <input class="qt" type="number" min="0" step="1" placeholder="Definir" id="set-${p.id}">
       <button class="btn sm" data-set="${p.id}">OK</button>
-      <button class="btn sm" data-edit="${p.id}">✏️</button>
-      <button class="btn sm err" data-del="${p.id}">🗑</button></div>`;
+      ${ehMaster ? `<button class="btn sm" data-edit="${p.id}">✏️</button>
+      <button class="btn sm err" data-del="${p.id}">🗑</button>` : ""}</div>`;
   }).join("");
 }
 $("filtroProd").addEventListener("input", renderProdutos);
