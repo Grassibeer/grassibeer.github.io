@@ -145,3 +145,9 @@ label{display:block;font-size:.85rem;color:var(--mut);margin:10px 0 4px}
   #area-impressao .row{display:flex;justify-content:space-between;gap:6px}
   #area-impressao .end{font-size:15px;font-weight:900;word-break:break-word}
 }
+
+/* ---------- Status "pronto" e alerta de estoque (balcão) ---------- */
+.ped.pronto{border-left-color:#b36bff}
+.st.pronto{background:#b36bff;color:#1a0033}
+.alerta{background:rgba(255,90,95,.12);border:1px solid var(--err);border-radius:var(--r);padding:12px;margin-bottom:12px}
+.alerta ul{margin:6px 0 10px;padding-left:18px}

@@ -35,6 +35,7 @@
   </div>
 
   <main class="wrap">
+    <div id="alertaEstoque" class="alerta hidden"></div>
     <!-- ABA 1 -->
     <div id="abaPedidos">
       <div class="mut" id="resumoDia" style="margin-bottom:10px"></div>
@@ -55,6 +56,7 @@
               <option>Mercearia</option><option>Tabacaria</option><option>Gerais</option>
             </select></div>
           <div><label>Estoque (unidades)</label><input id="pEst" type="number" min="0" step="1" required value="0"></div>
+          <div><label>Avisar para repor quando chegar a (0 = não avisar)</label><input id="pMin" type="number" min="0" step="1" value="0"></div>
           <div><label>Preço varejo (R$)</label><input id="pVar" type="number" min="0" step="0.01" required></div>
           <div><label>Qtd mínima atacado</label><input id="pQtdAt" type="number" min="0" step="1" value="12"></div>
           <div><label>Preço atacado (R$)</label><input id="pPrAt" type="number" min="0" step="0.01"></div>
@@ -87,6 +89,11 @@ const firebaseConfig = {
   appId: "1:1003255582951:web:f830ff37fbbcaf30a19242"
 };
 const NOME_LOJA = "Grassi beer";   // aparece no topo do cupom
+const LOJA = {                             // usado na mensagem de aviso ao cliente
+  endereco: "Av. dos Trabalhadores, 430, Mogi Guaçu - SP",
+  horario: "Todos os dias, das 9h30 às 23h30",
+  mapsUrl: ""                              // opcional: link do Google Maps; vazio = busca pelo endereço
+};
 const IMPRESSAO_ATIVA = false;             // false = SEM impressora (pedido só pelo WhatsApp + aviso sonoro)
                                            // true  = liga impressão automática, "Reimprimir" e alertas de impresso
 /* ===================================================================== */
@@ -268,20 +275,24 @@ function iniciarListeners(){
     produtos = snap.docs.map(d => ({ id: d.id, ...d.data() }))
       .sort((a, b) => String(a.nome).localeCompare(String(b.nome), "pt-BR"));
     renderProdutos();
+    renderAlerta();
   }, err => console.error(err));
 }
 
 /* ---------- Aba Pedidos ---------- */
-const PROX = { novo: "separado", separado: "entregue" };
+const PROX = { novo: "separado", separado: "pronto", pronto: "entregue" };
 function renderPedidos(){
   const total = pedidos.reduce((s, p) => s + (p.total || 0), 0);
   $("resumoDia").textContent = `Hoje: ${pedidos.length} pedido(s) · ${brl(total)}`;
   if (!pedidos.length){ $("listaPedidos").innerHTML = '<div class="vazio">Nenhum pedido hoje ainda.</div>'; return; }
   $("listaPedidos").innerHTML = pedidos.map(p => {
-    const lblSt = { novo: "Novo", separado: "Em separação", entregue: p.modalidade === "Entrega" ? "Saiu p/ entrega" : "Concluído" }[p.status] || p.status;
+    const lblSt = { novo: "Novo", separado: "Em separação", pronto: p.modalidade === "Entrega" ? "Saiu p/ entrega" : "Pronto p/ retirada",
+      entregue: p.modalidade === "Entrega" ? "Entregue" : "Retirado" }[p.status] || p.status;
+    const lblBtn = { novo: "▶ Em separação",
+      separado: p.modalidade === "Entrega" ? "🛵 Saiu para entrega + avisar" : "✅ Pronto p/ retirada + avisar cliente",
+      pronto: p.modalidade === "Entrega" ? "✔ Entregue" : "✔ Retirado (concluir)" }[p.status];
     const btnProx = PROX[p.status]
-      ? `<button class="btn ok sm" data-st="${p.id}" data-to="${PROX[p.status]}">${
-          p.status === "novo" ? "▶ Em separação" : (p.modalidade === "Entrega" ? "🛵 Saiu para entrega" : "✔ Concluído")}</button>` : "";
+      ? `<button class="btn ok sm" data-st="${p.id}" data-to="${PROX[p.status]}">${lblBtn}</button>` : "";
     return `<article class="ped ${esc(p.status)}">
       <div class="top"><span class="num">#${esc(p.numero)} <span class="mut" style="font-weight:400;font-size:.85rem">${hora(p.dataHora)}</span></span>
         <span><span class="st ${esc(p.status)}">${esc(lblSt)}</span> ${(p.impresso || !IMPRESSAO_ATIVA) ? "" : '<span class="nao-imp">NÃO IMPRESSO</span>'}</span></div>
@@ -292,6 +303,7 @@ function renderPedidos(){
       <div><b>${brl(p.total)}</b> · ${esc(p.pagamento)}${p.pagamento==="Dinheiro" ? (p.trocoPara!=null ? ` · troco p/ ${brl(p.trocoPara)} (levar ${brl(p.trocoValor)})` : " · sem troco") : ""}</div>
       <div class="acoes">
         ${IMPRESSAO_ATIVA ? `<button class="btn sm" data-print="${p.id}">🖨 Reimprimir via</button>` : ""}
+        <button class="btn sm" data-avisar="${p.id}">📲 Avisar cliente</button>
         ${btnProx}
       </div></article>`;
   }).join("");
@@ -299,11 +311,58 @@ function renderPedidos(){
 $("listaPedidos").addEventListener("click", async e => {
   const pr = e.target.closest("[data-print]");
   if (pr){ iniciarAudio(); const p = pedidos.find(x => x.id === pr.dataset.print); if (p) imprimir(p); return; }
+  const av = e.target.closest("[data-avisar]");
+  if (av){ const p = pedidos.find(x => x.id === av.dataset.avisar); if (p) avisarCliente(p, p.status); return; }
   const st = e.target.closest("[data-st]");
   if (st){
+    const pp = pedidos.find(x => x.id === st.dataset.st);
+    // abre o WhatsApp ANTES do await (senão o navegador do celular pode bloquear a janela)
+    if (st.dataset.to === "pronto" && pp) avisarCliente(pp, "pronto");
     try { await updateDoc(doc(db, "pedidos", st.dataset.st), { status: st.dataset.to }); }
     catch (err) { alert("Erro ao atualizar status: " + err.message); }
   }
+});
+
+/* ---------- Aviso ao cliente pelo WhatsApp ---------- */
+const mapaUrl = LOJA.mapsUrl || ("https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(LOJA.endereco));
+function foneZap(t){ let d = String(t || "").replace(/\D/g, ""); if (d.length <= 11) d = "55" + d; return d; }
+function msgCliente(p, status){
+  const entrega = p.modalidade === "Entrega";
+  const L = [];
+  L.push(`Olá, *${p.cliente?.nome || ""}*! 👋`);
+  if (status === "pronto") L.push(entrega ? `Seu pedido *#${p.numero}* da *${NOME_LOJA}* *saiu para entrega* 🛵` : `Seu pedido *#${p.numero}* da *${NOME_LOJA}* está *PRONTO PARA RETIRADA* ✅`);
+  else if (status === "separado") L.push(`Recebemos seu pedido *#${p.numero}* da *${NOME_LOJA}* e já estamos *separando* 📦`);
+  else if (status === "entregue") L.push(`Pedido *#${p.numero}* concluído. Obrigado pela preferência! 🍻`);
+  else L.push(`Recebemos seu pedido *#${p.numero}* da *${NOME_LOJA}* ✅`);
+  L.push("", `🏬 *Loja:* ${p.cliente?.loja || "—"}`, `👤 *Quem retira:* ${p.cliente?.nome || ""}`, "", "*Itens:*");
+  (p.itens || []).forEach(i => L.push(`• ${i.qtd}x ${i.nome} = ${brl(i.subtotal)}`));
+  L.push("", `*TOTAL: ${brl(p.total)}*`, `💳 Pagamento: ${p.pagamento}`);
+  if (status !== "entregue" && !entrega) L.push("", `📍 *Retirada:* ${LOJA.endereco}`, `🗺 ${mapaUrl}`, `🕒 ${LOJA.horario}`);
+  return L.join("\n");
+}
+function avisarCliente(p, status){
+  window.open(`https://wa.me/${foneZap(p.cliente?.whatsapp)}?text=${encodeURIComponent(msgCliente(p, status))}`, "_blank");
+}
+
+/* ---------- Alerta de estoque mínimo ---------- */
+let abaixoAntes = null;
+function renderAlerta(){
+  const b = produtos.filter(p => Number(p.estoqueMinimo) > 0 && Number(p.estoque) <= Number(p.estoqueMinimo));
+  const ids = new Set(b.map(p => p.id));
+  if (abaixoAntes && b.some(p => !abaixoAntes.has(p.id))) beep();   // produto acabou de cruzar o mínimo
+  abaixoAntes = ids;
+  const el = $("alertaEstoque");
+  if (!b.length){ el.classList.add("hidden"); return; }
+  el.classList.remove("hidden");
+  el.innerHTML = `<b>⚠️ Hora de repor estoque (${b.length})</b><ul>` +
+    b.map(p => `<li>${esc(p.nome)}: <b>${Number(p.estoque) || 0} un.</b> (mínimo ${p.estoqueMinimo})</li>`).join("") +
+    `</ul><button class="btn sm" id="btnListaRepor">📲 Enviar lista pelo WhatsApp</button>`;
+}
+$("alertaEstoque").addEventListener("click", e => {
+  if (!e.target.closest("#btnListaRepor")) return;
+  const b = produtos.filter(p => Number(p.estoqueMinimo) > 0 && Number(p.estoque) <= Number(p.estoqueMinimo));
+  const txt = `*Reposição de estoque — ${NOME_LOJA}*\n` + b.map(p => `• ${p.nome}: restam ${Number(p.estoque) || 0} un. (mín ${p.estoqueMinimo})`).join("\n");
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
 });
 
 /* ---------- Aba Produtos ---------- */
@@ -313,11 +372,12 @@ function renderProdutos(){
   if (!lista.length){ $("listaProdutos").innerHTML = '<div class="vazio">Nenhum produto.</div>'; return; }
   $("listaProdutos").innerHTML = lista.map(p => {
     const e = Number(p.estoque) || 0;
-    const cls = e <= 0 ? "est-zero" : (e <= 12 ? "est-baixo" : "est-ok");
+    const min = Number(p.estoqueMinimo) || 0;
+    const cls = e <= 0 ? "est-zero" : ((min > 0 && e <= min) ? "est-baixo" : "est-ok");
     return `<div class="prod-row">
       <div class="nm"><b>${esc(p.nome)}</b>
         <small>${esc(p.categoria)} · ${brl(p.precoVarejo)}${p.qtdAtacado > 0 ? ` · atacado ${p.qtdAtacado}+ = ${brl(p.precoAtacado)}` : ""}</small></div>
-      <span class="${cls}">${e} un.</span>
+      <span class="${cls}">${e} un.${min > 0 ? ` <small class="mut">(mín ${min})</small>` : ""}</span>
       <button class="btn sm" data-inc="${p.id}" data-n="12">+12</button>
       <button class="btn sm" data-inc="${p.id}" data-n="24">+24</button>
       <input class="qt" type="number" min="0" step="1" placeholder="Definir" id="set-${p.id}">
@@ -347,7 +407,7 @@ $("listaProdutos").addEventListener("click", async e => {
 function editar(id){
   const p = produtos.find(x => x.id === id); if (!p) return;
   $("pId").value = id; $("pNome").value = p.nome || ""; $("pCat").value = p.categoria || "Cervejas";
-  $("pEst").value = p.estoque ?? 0; $("pVar").value = p.precoVarejo ?? "";
+  $("pEst").value = p.estoque ?? 0; $("pMin").value = p.estoqueMinimo ?? 0; $("pVar").value = p.precoVarejo ?? "";
   $("pQtdAt").value = p.qtdAtacado ?? 0; $("pPrAt").value = p.precoAtacado ?? ""; $("pImg").value = p.imagemUrl || "";
   $("tituloForm").textContent = "Editar produto"; $("cancelarEdicao").classList.remove("hidden");
   window.scrollTo({ top: 0, behavior: "smooth" });
@@ -362,6 +422,7 @@ $("formProd").addEventListener("submit", async e => {
   const dados = {
     nome: $("pNome").value.trim(), categoria: $("pCat").value,
     estoque: parseInt($("pEst").value, 10) || 0,
+    estoqueMinimo: parseInt($("pMin").value, 10) || 0,
     precoVarejo: Number($("pVar").value) || 0,
     qtdAtacado: parseInt($("pQtdAt").value, 10) || 0,
     precoAtacado: Number($("pPrAt").value) || 0,

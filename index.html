@@ -394,7 +394,7 @@ function montarMensagem(p){
   L.push(`🏬 *Loja:* ${p.cliente.loja}`);
   L.push(`👤 *Quem retira:* ${p.cliente.nome}`);
   L.push(`📱 *Telefone:* ${p.cliente.whatsapp}`);
-  L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*\n📍 ${LOJA.endereco}\n🗺 ${mapaUrl}`);
+  L.push(p.modalidade === "Entrega" ? `🛵 *Entrega:* ${p.endereco}` : `🏪 *Retirada no balcão*\n📍 ${LOJA.endereco}`);
   L.push("", "*Itens:*");
   p.itens.forEach(i => L.push(`• ${i.qtd}x ${i.nome} (${brl(i.precoUnit)}${i.atacado ? " atacado" : ""}) = ${brl(i.subtotal)}`));
   L.push("", `Subtotal: ${brl(p.subtotal)}`);
