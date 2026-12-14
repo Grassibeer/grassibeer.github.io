@@ -6,6 +6,10 @@
 <meta name="theme-color" content="#0e1014">
 <title>Grassi beer — Distribuidora de Bebidas</title>
 <link rel="icon" href="logo.jpg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -13,11 +17,14 @@
 <header class="topo">
   <div style="display:flex;align-items:center;gap:10px"><img src="logo.jpg" alt="Grassi beer" width="46" height="46" style="border-radius:50%;flex:0 0 auto"><h1 id="lojaNome">Grassi beer</h1></div>
   <div class="sub">Peça pelo celular · Atacado a partir da quantidade indicada</div>
+  <button id="btnInstalar" class="btn sm pri hidden" style="margin-bottom:8px">📲 Instalar app na tela inicial</button>
   <input id="busca" type="search" placeholder="🔎 Buscar produto..." autocomplete="off">
   <div class="cats" id="cats"></div>
 </header>
 
 <main class="wrap">
+  <div id="faixa" class="faixa hidden"></div>
+  <button id="repetir" class="btn block hidden" style="margin-bottom:12px">🔁 Repetir meu último pedido</button>
   <div id="grid" class="grid"></div>
   <div id="vazio" class="vazio hidden">Nenhum produto encontrado.</div>
 </main>
@@ -120,6 +127,7 @@ const LOJA = {
   taxaEntrega: 5.00,                // R$ (usada só quando entregaAtiva = true)
   qtdRapidaPadrao: 12               // usado no botão rápido quando o produto não tem atacado
 };
+const APPCHECK_SITE_KEY = "";   // opcional (segurança extra): chave reCAPTCHA v3 do App Check. Vazio = desligado
 /* ===================================================================== */
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
@@ -127,9 +135,15 @@ import { getFirestore, collection, doc, onSnapshot, runTransaction, serverTimest
   from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 const app = initializeApp(firebaseConfig);
+if (APPCHECK_SITE_KEY) {
+  try {
+    const ac = await import("https://www.gstatic.com/firebasejs/10.14.1/firebase-app-check.js");
+    ac.initializeAppCheck(app, { provider: new ac.ReCaptchaV3Provider(APPCHECK_SITE_KEY), isTokenAutoRefreshEnabled: true });
+  } catch (e) { console.error("App Check:", e); }
+}
 const db  = getFirestore(app);
 
-const CATEGORIAS = ["Todos","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
+const CATEGORIAS = ["Todos","🔥 Ofertas","Cervejas","Destilados","Refrigerantes/Águas","Gelo/Carvão","Combos","Mercearia","Tabacaria","Gerais"];
 const EMOJI = {"Cervejas":"🍺","Destilados":"🥃","Refrigerantes/Águas":"🥤","Gelo/Carvão":"🧊","Combos":"🎁","Mercearia":"🛒","Tabacaria":"🚬","Gerais":"📦"};
 
 const $ = id => document.getElementById(id);
@@ -207,7 +221,7 @@ function renderCats(){
 function renderGrid(){
   const t = termo.trim().toLowerCase();
   const lista = produtos.filter(p =>
-    (catAtual === "Todos" || p.categoria === catAtual) &&
+    (catAtual === "Todos" || (catAtual === "🔥 Ofertas" ? (p.destaque || p.selo) : p.categoria === catAtual)) &&
     (!t || (p.nome||"").toLowerCase().includes(t)));
   $("vazio").classList.toggle("hidden", lista.length > 0);
   $("grid").innerHTML = lista.map(p => {
@@ -220,7 +234,7 @@ function renderGrid(){
     const atac = (p.qtdAtacado > 0 && p.precoAtacado > 0)
       ? `<div class="atac">A partir de ${p.qtdAtacado} un: ${brl(p.precoAtacado)}</div>` : "";
     return `<article class="card ${esg?"off":""}">
-      ${esg ? '<span class="badge-off">Esgotado</span>' : ""}
+      ${esg ? '<span class="badge-off">Esgotado</span>' : (p.selo ? `<span class="badge-selo">${esc(p.selo)}</span>` : "")}
       <div class="thumb">${img}</div>
       <div class="info">
         <h3>${esc(p.nome)}</h3>
@@ -369,6 +383,7 @@ $("finalizar").onclick = async () => {
     const url = `https://wa.me/${LOJA.whatsapp}?text=${encodeURIComponent(montarMensagem(pedido))}`;
     $("sucNum").textContent = "#" + numero;
     $("linkZap").href = url;
+    salvarLocal({ loja, nome, whats }, qtds);
     carrinho = {};
     $("viewCheckout").classList.add("hidden");
     $("viewSucesso").classList.remove("hidden");
@@ -409,6 +424,47 @@ function montarMensagem(p){
 }
 
 /* ---------- Produtos em tempo real ---------- */
+/* ---------- Lembrar dados do cliente + repetir último pedido ---------- */
+function lerLocal(k){ try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } }
+function salvarLocal(cli, qtds){
+  try { localStorage.setItem("gb_cliente", JSON.stringify(cli)); localStorage.setItem("gb_ultimo", JSON.stringify(qtds)); } catch {}
+}
+const cliSalvo = lerLocal("gb_cliente");
+if (cliSalvo){ $("loja").value = cliSalvo.loja || ""; $("nome").value = cliSalvo.nome || ""; $("whats").value = cliSalvo.whats || ""; }
+function atualizarRepetir(){
+  const u = lerLocal("gb_ultimo");
+  $("repetir").classList.toggle("hidden", !(u && Object.keys(u).length && produtos.length));
+}
+$("repetir").onclick = () => {
+  const u = lerLocal("gb_ultimo") || {}; let faltou = 0, ok = 0;
+  for (const [id, q] of Object.entries(u)){
+    const p = produtos.find(x => x.id === id);
+    if (!p || p.estoque <= 0){ faltou++; continue; }
+    carrinho[id] = Math.min(q, p.estoque); ok++;
+    if (carrinho[id] < q) faltou++;
+  }
+  renderTudo();
+  if (faltou) toast(faltou + " item(ns) sem estoque suficiente — ajustado");
+  if (ok) $("sheet").classList.remove("hidden");
+};
+
+/* ---------- Faixa de promoção (config/loja) ---------- */
+onSnapshot(doc(db, "config", "loja"), s => {
+  const c = s.exists() ? s.data() : {};
+  $("faixa").textContent = c.faixa || "";
+  $("faixa").classList.toggle("hidden", !(c.ativa && c.faixa));
+}, () => {});
+
+/* ---------- App instalável (PWA) ---------- */
+let promptInstalar = null;
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); promptInstalar = e; $("btnInstalar").classList.remove("hidden"); });
+$("btnInstalar").onclick = async () => {
+  if (!promptInstalar) return;
+  promptInstalar.prompt(); await promptInstalar.userChoice; promptInstalar = null; $("btnInstalar").classList.add("hidden");
+};
+window.addEventListener("appinstalled", () => $("btnInstalar").classList.add("hidden"));
+if ("serviceWorker" in navigator) window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+
 renderCats();
 atualizarForm();
 onSnapshot(collection(db, "produtos"), snap => {
@@ -416,9 +472,11 @@ onSnapshot(collection(db, "produtos"), snap => {
     const x = d.data();
     return { id: d.id, nome: x.nome || "Sem nome", categoria: x.categoria || "", imagemUrl: x.imagemUrl || "",
       estoque: Number(x.estoque) || 0, precoVarejo: Number(x.precoVarejo) || 0,
-      qtdAtacado: Number(x.qtdAtacado) || 0, precoAtacado: Number(x.precoAtacado) || 0 };
-  }).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
+      qtdAtacado: Number(x.qtdAtacado) || 0, precoAtacado: Number(x.precoAtacado) || 0,
+      destaque: !!x.destaque, selo: x.selo || "" };
+  }).sort((a, b) => (Number(b.destaque) - Number(a.destaque)) || a.nome.localeCompare(b.nome, "pt-BR"));
   renderTudo();
+  atualizarRepetir();
 }, err => {
   console.error(err);
   $("vazio").textContent = "Não foi possível carregar os produtos. Verifique o firebaseConfig e as regras.";

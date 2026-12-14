@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Login MESTRE (cria usuários da equipe). Mantenha igual ao MASTER_EMAIL do balcao.html
+    function isMaster() {
+      return request.auth != null
+        && request.auth.token.email == 'grassibeer@vendas.com.br';
+    }
+
+    // Equipe: mestre OU quem está cadastrado na coleção "equipe"
+    function isStaff() {
+      return isMaster()
+        || (request.auth != null
+            && exists(/databases/$(database)/documents/equipe/$(request.auth.token.email)));
+    }
+
+    // Cliente só pode DIMINUIR o estoque (compra), nunca mexer em preço/nome etc.
+    function clienteSoBaixaEstoque() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['estoque'])
+        && request.resource.data.estoque is number
+        && request.resource.data.estoque >= 0
+        && request.resource.data.estoque < resource.data.estoque;
+    }
+
+    // Validação do pedido criado pelo cliente (loja online)
+    function pedidoValido() {
+      let d = request.resource.data;
+      return d.keys().hasOnly([
+          'numero','cliente','modalidade','endereco','itens','subtotal',
+          'taxaEntrega','total','economia','pagamento','trocoPara',
+          'trocoValor','status','impresso','dataHora'
+        ])
+        && d.status == 'novo'
+        && d.impresso == false
+        && d.dataHora == request.time
+        && d.modalidade in ['Entrega', 'Retirada']
+        && d.pagamento in ['Pix', 'Cartão', 'Dinheiro']
+        && d.itens is list && d.itens.size() > 0 && d.itens.size() <= 60
+        && d.total is number && d.total >= 0
+        && d.cliente is map
+        && d.cliente.nome is string && d.cliente.nome.size() <= 80;
+    }
+
+    match /produtos/{id} {
+      allow read: if true;
+      allow create, delete: if isStaff();
+      allow update: if isStaff() || clienteSoBaixaEstoque();
+    }
+
+    match /pedidos/{id} {
+      allow create: if pedidoValido() || isStaff();
+      allow read, update, delete: if isStaff();
+    }
+
+    // Configurações públicas da loja (faixa de promoção)
+    match /config/{id} {
+      allow read: if true;
+      allow write: if isStaff();
+    }
+
+    // Usuários da equipe: só o mestre cria/remove; cada um lê o próprio registro
+    match /equipe/{email} {
+      allow read: if isMaster()
+        || (request.auth != null && request.auth.token.email == email);
+      allow write: if isMaster();
+    }
+  }
+}
