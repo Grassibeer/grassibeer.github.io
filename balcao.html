@@ -28,6 +28,16 @@ body{padding-bottom:88px!important}
 .acord>summary::after{content:"▾";float:right;color:var(--mut)}
 .acord[open]>summary::after{content:"▴"}
 .acord[open]{padding-bottom:14px}
+.sub-acord{background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;padding:0 12px}
+.sub-acord>summary{padding:11px 0;font-weight:700;font-size:.92rem;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sub-acord>summary::-webkit-details-marker{display:none}
+.sub-acord>summary::after{content:"▸";color:var(--mut);font-size:.95rem}
+.sub-acord[open]>summary::after{content:"▾";color:var(--acc)}
+.sub-acord[open]{padding-bottom:12px}
+.sub-acord .sub-body{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+.bnav{overflow-x:auto;scrollbar-width:none}
+.bnav::-webkit-scrollbar{display:none}
+.bn-item{min-width:56px}
 .scan{position:fixed;inset:0;z-index:100;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:14px}
 .scan-box{background:var(--panel);border-radius:16px;padding:14px;width:100%;max-width:460px}
 .scan-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
@@ -70,6 +80,7 @@ body{padding-bottom:88px!important}
     <button class="bn-item" data-tab="produtos" data-title="Produtos e estoque"><span class="ic">📦</span><span>Produtos</span></button>
     <button class="bn-item" data-tab="relatorios" data-title="Relatórios"><span class="ic">📊</span><span>Relatórios</span></button>
     <button class="bn-item hidden" id="tabEquipe" data-tab="equipe" data-title="Equipe"><span class="ic">👥</span><span>Equipe</span></button>
+    <button class="bn-item hidden" id="tabConfig" data-tab="config" data-title="Configurações"><span class="ic">⚙️</span><span>Config.</span></button>
   </nav>
 
   <main class="wrap">
@@ -186,65 +197,6 @@ body{padding-bottom:88px!important}
     <div id="aba-produtos" class="hidden">
       <button class="btn pri block" id="btnEscanear" style="margin-bottom:12px">📷 Escanear produto (cadastrar ou dar entrada)</button>
       
-      <!-- CONFIGURAÇÕES DA LOJA (SÓ MESTRE) -->
-      <details class="acord" id="cardConfig">
-        <summary>⚙️ Configurações da Loja (Pix, Contato, Entrega, Impressora e Faixa)</summary>
-        
-        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
-          <label style="margin-top:0;font-weight:700;color:var(--txt)">💠 Chave Pix da Loja (gera QR Code e Copia e Cola automático)</label>
-          <div style="display:grid;grid-template-columns:130px 1fr;gap:8px;margin-top:6px">
-            <div>
-              <label style="margin-top:0;font-size:.78rem">Tipo da chave</label>
-              <select id="cfgPixTipo">
-                <option value="celular">Celular</option>
-                <option value="cpf">CPF</option>
-                <option value="cnpj">CNPJ</option>
-                <option value="email">E-mail</option>
-                <option value="aleatoria">Aleatória</option>
-              </select>
-            </div>
-            <div>
-              <label style="margin-top:0;font-size:.78rem">Chave Pix</label>
-              <input id="cfgPixChave" placeholder="Ex: (19) 99282-9682 ou CNPJ/CPF">
-            </div>
-          </div>
-          <p class="mut" style="font-size:.78rem;margin:6px 0 0">O QR Code e o código Copia e Cola já saem com o valor exato do pedido do cliente.</p>
-        </div>
-
-        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
-          <label style="margin-top:0;font-weight:700;color:var(--txt)">📱 WhatsApp de Contato / Pedidos (com DDD)</label>
-          <input id="cfgWhatsapp" type="tel" inputmode="tel" placeholder="Ex: (19) 99282-9682">
-          <p class="mut" style="font-size:.78rem;margin:6px 0 0">Número que recebe os pedidos finalizados e abre no botão "Falar no WhatsApp" da loja.</p>
-        </div>
-
-        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
-          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
-            <input type="checkbox" id="cfgEntrega"> 🛵 Liberar opção de Entrega no site
-          </label>
-          <div style="margin-top:8px">
-            <label>Taxa de entrega (R$)</label>
-            <input id="cfgTaxa" type="number" min="0" step="0.50" inputmode="decimal" placeholder="5.00">
-          </div>
-        </div>
-
-        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
-          <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
-            <input type="checkbox" id="cfgImpressao"> 🖨️ Ativar sistema de impressão (cupom 80mm)
-          </label>
-          <p class="mut" style="font-size:.8rem;margin:6px 0 0">Habilita a impressão automática de novos pedidos e o botão de reimpressão no painel.</p>
-        </div>
-
-        <div style="background:var(--panel2);padding:12px;border-radius:10px;margin-bottom:12px;border:1px solid var(--line)">
-          <label style="margin-top:0">📣 Faixa de promoção (aparece no topo da loja)</label>
-          <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
-          <label class="sw" style="margin-top:10px;color:var(--txt)">
-            <input type="checkbox" id="faixaAtiva"> Mostrar a faixa na loja
-          </label>
-        </div>
-
-        <button class="btn pri block" id="cfgSalvar">💾 Salvar configurações</button>
-      </details>
-
       <details class="acord" id="acordProd">
       <summary id="tituloForm">➕ Cadastrar produto</summary>
       <form id="formProd">
@@ -312,6 +264,100 @@ body{padding-bottom:88px!important}
       </form>
       <h3 style="margin:14px 0 8px">Usuários com acesso</h3>
       <div id="listaEquipe"></div>
+    </div>
+
+    <!-- ================= CONFIGURAÇÕES (só login mestre, em cascata) ================= -->
+    <div id="aba-config" class="hidden">
+      <p class="mut" style="font-size:.85rem;margin:0 0 12px">Abra as pastas abaixo para ajustar cada área da loja e do balcão.</p>
+
+      <!-- PASTA 1: PAGAMENTOS E CONTATO -->
+      <details class="acord" open>
+        <summary>💳 Pagamentos &amp; Atendimento</summary>
+
+        <details class="sub-acord">
+          <summary><span>💠 Chave Pix da Loja (QR Code &amp; Copia e Cola)</span></summary>
+          <div class="sub-body">
+            <div style="display:grid;grid-template-columns:130px 1fr;gap:8px">
+              <div>
+                <label style="margin-top:0;font-size:.78rem">Tipo da chave</label>
+                <select id="cfgPixTipo">
+                  <option value="celular">Celular</option>
+                  <option value="cpf">CPF</option>
+                  <option value="cnpj">CNPJ</option>
+                  <option value="email">E-mail</option>
+                  <option value="aleatoria">Aleatória</option>
+                </select>
+              </div>
+              <div>
+                <label style="margin-top:0;font-size:.78rem">Chave Pix</label>
+                <input id="cfgPixChave" placeholder="Ex: (19) 99282-9682 ou CNPJ/CPF">
+              </div>
+            </div>
+            <p class="mut" style="font-size:.78rem;margin:6px 0 0">O QR Code e o código Copia e Cola já saem com o valor exato do pedido do cliente.</p>
+          </div>
+        </details>
+
+        <details class="sub-acord">
+          <summary><span>📱 WhatsApp de Pedidos e Contato</span></summary>
+          <div class="sub-body">
+            <label style="margin-top:0;font-size:.78rem">Número com DDD</label>
+            <input id="cfgWhatsapp" type="tel" inputmode="tel" placeholder="Ex: (19) 99282-9682">
+            <p class="mut" style="font-size:.78rem;margin:6px 0 0">Número que recebe os pedidos finalizados e abre no botão "Falar no WhatsApp" da loja.</p>
+          </div>
+        </details>
+      </details>
+
+      <!-- PASTA 2: ENTREGA E RETIRADA -->
+      <details class="acord">
+        <summary>🛵 Entrega &amp; Logística</summary>
+
+        <details class="sub-acord">
+          <summary><span>🚚 Ativação de Delivery &amp; Taxa</span></summary>
+          <div class="sub-body">
+            <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+              <input type="checkbox" id="cfgEntrega"> Liberar opção de Entrega no site
+            </label>
+            <div style="margin-top:8px">
+              <label>Taxa de entrega (R$)</label>
+              <input id="cfgTaxa" type="number" min="0" step="0.50" inputmode="decimal" placeholder="5.00">
+            </div>
+            <p class="mut" style="font-size:.78rem;margin:6px 0 0">Quando desativado, o site mostra apenas retirada no balcão.</p>
+          </div>
+        </details>
+      </details>
+
+      <!-- PASTA 3: VITRINE E DIVULGAÇÃO -->
+      <details class="acord">
+        <summary>📣 Vitrine &amp; Promoções da Loja</summary>
+
+        <details class="sub-acord">
+          <summary><span>🏷️ Faixa de Aviso / Promoção no Topo</span></summary>
+          <div class="sub-body">
+            <label style="margin-top:0">Texto da faixa</label>
+            <input id="faixaTxt" placeholder="Ex: 🔥 Cerveja 600ml em oferta até domingo!">
+            <label class="sw" style="margin-top:10px;color:var(--txt)">
+              <input type="checkbox" id="faixaAtiva"> Mostrar a faixa no topo da loja
+            </label>
+          </div>
+        </details>
+      </details>
+
+      <!-- PASTA 4: BALCÃO E IMPRESSÃO -->
+      <details class="acord">
+        <summary>🖨️ Balcão &amp; Impressora Térmica</summary>
+
+        <details class="sub-acord">
+          <summary><span>🧾 Cupom 80mm &amp; Impressão Automática</span></summary>
+          <div class="sub-body">
+            <label class="sw" style="font-size:.95rem;color:var(--txt);font-weight:700">
+              <input type="checkbox" id="cfgImpressao"> Ativar sistema de impressão (cupom 80mm)
+            </label>
+            <p class="mut" style="font-size:.8rem;margin:6px 0 0">Habilita a impressão automática de novos pedidos e o botão de reimpressão no painel.</p>
+          </div>
+        </details>
+      </details>
+
+      <button class="btn pri block" id="cfgSalvar" style="margin-top:4px">💾 Salvar todas as configurações</button>
     </div>
   </main>
 </section>
@@ -463,9 +509,10 @@ onAuthStateChanged(auth, async user => {
   meuEmail = email;
   $("telaLogin").classList.add("hidden"); $("telaApp").classList.remove("hidden");
   $("tabEquipe").classList.toggle("hidden", !master);
+  $("tabConfig").classList.toggle("hidden", !master);
   $("acordProd").classList.toggle("hidden", !master);
-  $("cardConfig").classList.toggle("hidden", !master);
   $("quemSou").textContent = (master ? "👑 " : "👤 ") + email;
+  abrirAba("pedidos");
   iniciarListeners();
 });
 
