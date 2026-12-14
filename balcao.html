@@ -35,9 +35,6 @@ body{padding-bottom:88px!important}
 .scan-video video{width:100%;height:100%;object-fit:cover}
 .scan-mira{position:absolute;left:10%;right:10%;top:36%;bottom:36%;border:2px solid var(--acc);border-radius:8px;box-shadow:0 0 0 999px rgba(0,0,0,.38)}
 .scan-manual{display:flex;gap:8px;margin-top:10px}
-.scan-qtd{display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap}
-.scan-qtd .btn.on{background:var(--acc);color:#111;border-color:var(--acc)}
-.scan-qtd input{width:76px;padding:6px 8px;text-align:center;font-weight:700}
 </style>
 </head>
 <body style="padding-bottom:30px">
@@ -235,17 +232,6 @@ body{padding-bottom:88px!important}
   <div class="scan-box">
     <div class="scan-top"><b id="scanTitulo">Ler código de barras</b><button class="btn sm" id="scanFechar">Fechar</button></div>
     <div class="scan-video"><video id="scanVideo" playsinline muted></video><div class="scan-mira"></div></div>
-    
-    <!-- SELETOR DE QUANTIDADE PARA ENTRADA AUTOMÁTICA NO ESTOQUE -->
-    <div id="scanQtdBox" class="scan-qtd hidden">
-      <span class="mut" style="font-size:.82rem;font-weight:700">Somar por bip:</span>
-      <button type="button" class="btn sm on" data-sqtd="1">+1</button>
-      <button type="button" class="btn sm" data-sqtd="6">+6</button>
-      <button type="button" class="btn sm" data-sqtd="12">+12</button>
-      <button type="button" class="btn sm" data-sqtd="24">+24</button>
-      <input id="scanQtdVal" type="number" min="1" step="1" value="1" inputmode="numeric" title="Quantidade personalizada">
-    </div>
-
     <div id="scanMsg" class="mut" style="margin-top:8px;min-height:2.6em;font-size:.9rem">Aponte a câmera para o código de barras</div>
     <div class="scan-manual"><input id="scanManual" inputmode="numeric" placeholder="ou digite o código"><button class="btn pri sm" id="scanOk">OK</button></div>
   </div>
@@ -330,19 +316,6 @@ function beep(){
     o.connect(g); g.connect(audioCtx.destination);
     o.start(t0 + i*0.2); o.stop(t0 + i*0.2 + 0.2);
   });
-}
-function beepCurto(){
-  if (!audioCtx) return;
-  try {
-    const t0 = audioCtx.currentTime;
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = "sine"; o.frequency.value = 1046;
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.015);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-    o.connect(g); g.connect(audioCtx.destination);
-    o.start(t0); o.stop(t0 + 0.13);
-  } catch {}
 }
 
 /* ---------- Login / permissões ---------- */
@@ -1038,37 +1011,14 @@ function toast(msg){
   const t = document.createElement("div"); t.className = "toast"; t.style.bottom = "100px"; t.style.maxWidth = "88vw"; t.style.width = "max-content"; t.style.textAlign = "center"; t.style.borderRadius = "14px"; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 4200);
 }
-
-/* Seletor de quantidade no modal do scanner */
-function setScanQtd(q){
-  const val = Math.max(1, parseInt(q, 10) || 1);
-  $("scanQtdVal").value = val;
-  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
-}
-$("scanQtdBox").addEventListener("click", e => {
-  const b = e.target.closest("[data-sqtd]");
-  if (b) setScanQtd(b.dataset.sqtd);
-});
-$("scanQtdVal").addEventListener("input", e => {
-  const val = parseInt(e.target.value, 10) || 0;
-  document.querySelectorAll("[data-sqtd]").forEach(b => b.classList.toggle("on", Number(b.dataset.sqtd) === val));
-});
-
 let scanAtivo = null;
-function fecharScanner(){
-  if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; }
-  $("scanModal").classList.add("hidden");
-  $("scanQtdBox").classList.add("hidden");
-}
+function fecharScanner(){ if (scanAtivo){ scanAtivo.parar(); scanAtivo = null; } $("scanModal").classList.add("hidden"); }
 $("scanFechar").onclick = fecharScanner;
 
-async function abrirScanner(titulo, onCodigo, continuo = false, mostrarQtd = false){
+async function abrirScanner(titulo, onCodigo, continuo = false){
   if (scanAtivo) fecharScanner();
-  iniciarAudio();
   $("scanTitulo").textContent = titulo; $("scanManual").value = "";
   $("scanMsg").textContent = "Aponte a câmera para o código de barras";
-  $("scanQtdBox").classList.toggle("hidden", !mostrarQtd);
-  if (mostrarQtd) setScanQtd(1);
   $("scanModal").classList.remove("hidden");
   const video = $("scanVideo");
   let stream = null, reader = null, ativo = true, ultimo = "", ultimoT = 0;
@@ -1088,7 +1038,7 @@ async function abrirScanner(titulo, onCodigo, continuo = false, mostrarQtd = fal
     if (!continuo) fecharScanner();
     Promise.resolve(onCodigo(codigo)).then(m => {
       if (!m) return;
-      if (continuo && scanAtivo) $("scanMsg").textContent = m; else toast(m);
+      if (continuo) $("scanMsg").textContent = m; else toast(m);
     }).catch(err => toast("Erro: " + err.message));
   };
   $("scanOk").onclick = () => { tratar($("scanManual").value); $("scanManual").value = ""; };
@@ -1150,26 +1100,20 @@ function preencherDaWeb(info){
   if (info.imagem) $("pImg").value = info.imagem;
 }
 
-$("btnEscanear").onclick = () => abrirScanner("Entrada rápida no estoque", async cod => {
+$("btnEscanear").onclick = () => abrirScanner("Escanear produto", async cod => {
   const p = achaPorCodigo(cod);
   if (p){
-    const qtd = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
-    const novoEst = (Number(p.estoque) || 0) + qtd;
-    await updateDoc(doc(db, "produtos", p.id), { estoque: increment(qtd) });
-    beepCurto();
-    return `✅ +${qtd} un. em ${p.nome} (Estoque atual: ${novoEst} un.)`;
+    $("filtroProd").value = p.nome; renderProdutos();
+    return `✅ ${p.nome} — use +12, +24 ou "Definir" para dar entrada.`;
   }
-  fecharScanner();
   if (!ehMaster) return "❌ Produto não cadastrado. Peça ao responsável (login mestre) para cadastrar.";
   limparForm(); $("filtroProd").value = ""; renderProdutos();
-  $("pCod").value = cod.replace(/\D/g, "");
-  $("pEst").value = Math.max(1, parseInt($("scanQtdVal").value, 10) || 1);
-  $("acordProd").open = true;
+  $("pCod").value = cod.replace(/\D/g, ""); $("acordProd").open = true;
   $("acordProd").scrollIntoView({ behavior: "smooth" });
   const info = await buscarNaWeb(cod);
-  if (info){ preencherDaWeb(info); return "✅ Produto novo encontrado na base online! Confira nome, preços e salve."; }
-  return "🆕 Código novo! Preencha o nome, preços e salve.";
-}, true, true);
+  if (info){ preencherDaWeb(info); return "✅ Produto encontrado na base online. Confira o nome e informe preços e estoque."; }
+  return "Código lido, mas não achei na base online. Preencha o nome e os preços.";
+});
 
 $("pScan").onclick = () => abrirScanner("Ler código do produto", async cod => {
   $("pCod").value = cod.replace(/\D/g, "");
@@ -1188,7 +1132,7 @@ $("pdvScan").onclick = () => abrirScanner("Venda — ler produtos", cod => {
   if (!p) return `❌ Código ${cod} não cadastrado`;
   const r = pdvAdd(p.id, 1, true);
   return r === "max" ? `⚠️ ${p.nome}: sem mais estoque` : `✅ ${p.nome} (${pdvCart[p.id] || 0} un.)`;
-}, true, false);
+}, true);
 </script>
 </body>
 </html>
